@@ -59,6 +59,12 @@ while [[ -n "$(nvidia-smi -i "$gpu_id" --query-compute-apps=pid --format=csv,noh
   sleep 60
 done
 printf '%s\n' training >"$out_dir/status"
+# Optional PLE decay (docs/SETUP.md). Unset or "off" leaves the command unchanged;
+# the flags go before "$@" so --resume PATH stays last.
+ple_args=()
+if [[ -n "${PLE_DECAY:-}" && "$PLE_DECAY" != off ]]; then
+  ple_args=(--ple-decay "$PLE_DECAY" --ple-weight-decay "${PLE_WEIGHT_DECAY:-0.1}")
+fi
 "$python_bin" -u train.py --data-dir "$data_dir" --out-dir "$out_dir" \
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
@@ -68,5 +74,5 @@ printf '%s\n' training >"$out_dir/status"
   --sampled-softmax pr360 --full-softmax-at-decay \
   --compile --compile-mode max-autotune-no-cudagraphs \
   --log-interval 10 --eval-interval 250 --eval-sequences 128 --save-interval 1000 --seed 1337 \
-  "$@" 2>&1 | tee -a "$out_dir/train.log"
+  ${ple_args[@]+"${ple_args[@]}"} "$@" 2>&1 | tee -a "$out_dir/train.log"
 printf '%s\n' complete >"$out_dir/status"
