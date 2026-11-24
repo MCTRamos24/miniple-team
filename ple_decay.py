@@ -1,6 +1,8 @@
 """Decoupled weight decay on the static PLE table, plus weight-only PLE diagnostics."""
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn.functional as F
 from torch import nn
@@ -45,6 +47,64 @@ def apply_ple_decay(weight: torch.Tensor, grad: torch.Tensor | None,
         scale = torch.where(rows, one * factor, one)
         weight.mul_(scale.unsqueeze(1))
     return count
+
+
+DEFAULT_WEIGHT_DECAY = 0.1  # keep equal to the --ple-weight-decay default in train.py
+
+
+def validate_settings(mode: str, weight_decay: float) -> None:
+    """Start-up check for --ple-decay / --ple-weight-decay (T2)."""
+    if mode not in MODES:
+        raise ValueError(f"--ple-decay must be one of {MODES}, got {mode!r}")
+    if not (math.isfinite(weight_decay) and weight_decay >= 0):
+        raise ValueError(f"--ple-weight-decay must be finite and >= 0, got {weight_decay}")
+
+
+def summary_line(mode: str, weight_decay: float) -> str:
+    """The one start-up line printed next to the optimizer summary (spec 10.1)."""
+    return "ple decay: off" if mode == "off" else f"ple decay: {mode}, lambda={weight_decay}"
+
+
+def adamw_lr(optimizer, weight: torch.Tensor) -> float:
+    """Current LR of the auxiliary AdamW group, which must own the PLE table."""
+    groups = [g for g in optimizer.param_groups if g.get("kind") == "adamw"]
+    if len(groups) != 1:
+        raise RuntimeError(f"expected exactly one 'adamw' param group, found {len(groups)}")
+    if not any(p is weight for p in groups[0]["params"]):
+        raise RuntimeError("ple_embedding.weight is not in the 'adamw' param group")
+    return float(groups[0]["lr"])
+
+
+@torch.no_grad()
+def decay_after_optimizer_step(model: nn.Module, optimizer, mode: str, weight_decay: float) -> int:
+    """T3 hook: call after scaler.step/update and before zero_grad; returns rows decayed.
+
+    `model` must be the raw (uncompiled) MiniPLE. The lazy mask reads the gradient
+    accumulated over all microbatches and clipped, i.e. the one the optimizer just used.
+    """
+    weight = model.ple_embedding.weight
+    return apply_ple_decay(weight, weight.grad, adamw_lr(optimizer, weight), weight_decay, mode)
+
+
+def check_resume_compatible(saved_args: dict, mode: str, weight_decay: float) -> None:
+    """T4: refuse to resume under a different PLE decay mode or lambda.
+
+    Missing keys mean the checkpoint predates this option, i.e. "off" / the default
+    lambda. Falling back to the *current* value instead would silently accept a change.
+    """
+    saved_mode = saved_args.get("ple_decay", "off")
+    saved_wd = float(saved_args.get("ple_weight_decay", DEFAULT_WEIGHT_DECAY))
+    if saved_mode != mode:
+        raise ValueError(f"Resume PLE decay mode mismatch: checkpoint={saved_mode}, current={mode}. "
+                         "Keep --ple-decay unchanged when resuming.")
+    if mode != "off" and saved_wd != float(weight_decay):
+        raise ValueError(f"Resume PLE weight decay mismatch: checkpoint={saved_wd}, current={weight_decay}. "
+                         "Keep --ple-weight-decay unchanged when resuming.")
+
+
+def rows_decayed_fraction(rows_decayed: int, steps: int, vocab_size: int) -> float:
+    """Spec 10.4: decayed rows / (optimizer steps * V) since the last log; 0.0 if no steps."""
+    return rows_decayed / (steps * vocab_size) if steps else 0.0
 
 
 _COUNT_DTYPES = (torch.uint8, torch.int8, torch.int16, torch.int32, torch.int64)
