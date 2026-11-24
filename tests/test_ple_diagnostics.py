@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 import torch
@@ -183,6 +184,71 @@ class OfflineScriptTests(unittest.TestCase):
         np.save(self.dir / "bad.npy", np.zeros(V + 3, dtype=np.int64))
         with self.assertRaises(ValueError):
             ple_diagnostics.main(["--checkpoint", str(self.ckpt), "--token-counts", str(self.dir / "bad.npy")])
+
+
+def tiny_config():
+    return MiniPLEConfig(
+        vocab_size=V, max_seq_len=8, n_layers=LAYERS, d_model=D_MODEL, d_ff=16,
+        n_heads=2, n_kv_heads=1, head_dim=4, local_window=4, attention_pattern="GL", ple_dim=DIM)
+
+
+class FreshInitGuardTests(unittest.TestCase):
+    """--fresh-init must build the train.py step-0 model and never touch a checkpoint."""
+
+    def setUp(self):
+        config_patch = mock.patch.object(ple_diagnostics, "MiniPLEConfig", tiny_config)
+        load_patch = mock.patch.object(ple_diagnostics.torch, "load",
+                                       side_effect=AssertionError("torch.load called"))
+        config_patch.start()
+        self.addCleanup(config_patch.stop)
+        self.mocked = load_patch.start()  # the torch.load mock, for assert_not_called
+        self.addCleanup(load_patch.stop)
+
+    def run_cli(self, argv):
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            ple_diagnostics.main(argv)
+        return json.loads(buffer.getvalue())
+
+    def test_never_loads_and_is_labelled(self):
+        report = self.run_cli(["--fresh-init"])
+        self.mocked.assert_not_called()
+        self.assertIsNone(report["checkpoint"])
+        self.assertEqual(report["init"], "fresh")
+        self.assertEqual(report["seed"], 1337)
+        self.assertNotIn("step", report)
+        self.assertEqual(report["model_config"]["vocab_size"], V)
+
+    def test_stats_equal_train_py_seed_then_construct(self):
+        report = self.run_cli(["--fresh-init"])
+        torch.manual_seed(1337)  # train.py: seed, then MiniPLE(cfg) on CPU
+        expected = ple_component_stats(MiniPLE(tiny_config()))
+        for key, value in expected.items():
+            self.assertEqual(report[key], value, key)
+
+    def test_same_seed_identical_different_seed_differs(self):
+        self.assertEqual(self.run_cli(["--fresh-init", "--seed", "3"]), self.run_cli(["--fresh-init", "--seed", "3"]))
+        self.assertNotEqual(self.run_cli(["--fresh-init", "--seed", "3"])["static_rms"],
+                            self.run_cli(["--fresh-init", "--seed", "4"])["static_rms"])
+
+    def test_source_arguments_are_exclusive_and_checked_before_loading(self):
+        for argv in ([], ["--checkpoint", "x.pt", "--fresh-init"], ["--checkpoint", "x.pt", "--seed", "1"]):
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    ple_diagnostics.main(argv)
+        self.mocked.assert_not_called()
+
+    def test_token_counts_give_bucket_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "counts.npy"
+            np.save(path, np.arange(V, dtype=np.int64))  # token 0 unseen, the rest 1..V-1
+            report = self.run_cli(["--fresh-init", "--token-counts", str(path)])
+        self.mocked.assert_not_called()
+        self.assertEqual(report["unseen_tokens"], 1)
+        for key in ("bucket_thresholds", "bucket_sizes", "ratio_median_rare",
+                    "ratio_median_medium", "ratio_median_frequent"):
+            self.assertIn(key, report)
+        self.assertEqual(sum(report["bucket_sizes"].values()), V - 1)
 
 
 if __name__ == "__main__":
