@@ -108,6 +108,19 @@ class ApplyPleDecayTests(unittest.TestCase):
         with self.assertRaises(ValueError):  # validation happens before the "off" shortcut
             apply_ple_decay(weight, None, 1e-3, -1.0, "off")
 
+    def test_negative_decay_factor_raises_and_leaves_weight_untouched(self):
+        weight = make_table()
+        before = weight.detach().clone()
+        for mode, grad in (("eager", None), ("lazy", make_grad([1])), ("lazy", None)):
+            with self.assertRaises(ValueError):  # 1 - 2.0 * 1.0 = -1 < 0
+                apply_ple_decay(weight, grad, 2.0, 1.0, mode)
+        self.assertTrue(torch.equal(weight, before))
+        # Boundary: factor exactly 0 is allowed (rows are zeroed, not sign-flipped).
+        self.assertEqual(apply_ple_decay(weight, None, 1.0, 1.0, "eager"), V)
+        self.assertTrue(torch.equal(weight, torch.zeros(V, W)))
+        # "off" never decays, so lr * weight_decay is irrelevant there.
+        self.assertEqual(apply_ple_decay(make_table(), None, 2.0, 1.0, "off"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

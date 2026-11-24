@@ -29,6 +29,8 @@ def apply_ple_decay(weight: torch.Tensor, grad: torch.Tensor | None,
         return 0
 
     factor = 1.0 - lr * weight_decay
+    if not factor >= 0:  # a negative factor would flip the sign of the rows; also rejects NaN
+        raise ValueError(f"1 - lr * weight_decay must be >= 0, got 1 - {lr} * {weight_decay} = {factor}")
     if mode == "eager":
         weight.mul_(factor)
         return weight.shape[0]
