@@ -1,0 +1,189 @@
+"""T6 (offline part): ple_component_stats and scripts/ple_diagnostics.py. CPU only."""
+import contextlib
+from dataclasses import asdict
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+import ple_diagnostics
+from model import MiniPLE, MiniPLEConfig
+from ple_decay import ple_component_stats
+
+V, LAYERS, DIM, D_MODEL = 16, 2, 4, 8  # LAYERS * DIM == D_MODEL so proj can be the identity
+
+
+def tiny_model(seed=0):
+    torch.manual_seed(seed)
+    return MiniPLE(MiniPLEConfig(
+        vocab_size=V, max_seq_len=8, n_layers=LAYERS, d_model=D_MODEL, d_ff=16,
+        n_heads=2, n_kv_heads=1, head_dim=4, local_window=4, attention_pattern="GL",
+        ple_dim=DIM, attn_backend="sdpa", loss_backend="chunked"))
+
+
+def reference(model):
+    """Independent float64 NumPy implementation of spec section 10.2."""
+    eps = model.cfg.rms_eps
+    s = model.ple_embedding.weight.detach().double().numpy().reshape(V, LAYERS, DIM)
+    t = model.token_embedding.weight.detach().double().numpy()
+    g = model.ple_context_norm.weight.detach().double().numpy()
+    w = model.ple_context_proj.weight.detach().double().numpy()  # (out, in)
+    normed = t / np.sqrt((t ** 2).mean(axis=1, keepdims=True) + eps) * g
+    c = (normed @ w.T).reshape(V, LAYERS, DIM)
+    ratio = np.linalg.norm(s, axis=2) / np.maximum(np.linalg.norm(c, axis=2), 1e-12)
+    return s, c, ratio
+
+
+class ComponentStatsTests(unittest.TestCase):
+    def check_against_reference(self, model, stats, rtol=1e-4):
+        s, c, ratio = reference(model)
+        self.assertAlmostEqual(stats["static_rms"], float(np.sqrt((s ** 2).mean())), delta=rtol * stats["static_rms"])
+        self.assertAlmostEqual(stats["context_rms"], float(np.sqrt((c ** 2).mean())), delta=rtol * stats["context_rms"])
+        for key, q in (("ratio_median", 50), ("ratio_p10", 10), ("ratio_p90", 90)):
+            expected = float(np.percentile(ratio, q))
+            self.assertAlmostEqual(stats[key], expected, delta=rtol * expected, msg=key)
+        np.testing.assert_allclose(stats["ratio_median_by_layer"], np.median(ratio, axis=0), rtol=rtol)
+        self.assertEqual(len(stats["ratio_median_by_layer"]), LAYERS)
+
+    def test_hand_set_weights(self):
+        model = tiny_model()
+        with torch.no_grad():
+            model.ple_context_proj.weight.copy_(torch.eye(D_MODEL))
+            model.ple_context_norm.weight.fill_(1.0)
+            model.token_embedding.weight.fill_(1.0)  # RMSNorm(1,...,1) = 1/sqrt(1+eps)
+            for v in range(V):
+                model.ple_embedding.weight[v].fill_(0.5 * (v + 1))
+        stats = ple_component_stats(model)
+        # ||S[v,l]|| = 0.5(v+1)*sqrt(4) = v+1 ; ||C[v,l]|| = sqrt(4)/sqrt(1+eps) ; ratio = (v+1)/2*sqrt(1+eps)
+        k = np.sqrt(1 + model.cfg.rms_eps)
+        self.assertAlmostEqual(stats["ratio_median"], float(np.median(np.arange(1, V + 1) / 2 * k)), places=5)
+        self.assertAlmostEqual(stats["static_rms"], float(np.sqrt(np.mean((0.5 * np.arange(1, V + 1)) ** 2))), places=5)
+        self.assertAlmostEqual(stats["context_rms"], 1 / k, places=5)
+        self.check_against_reference(model, stats)
+
+    def test_random_weights_match_direct_computation(self):
+        for seed in (1, 2):
+            model = tiny_model(seed)
+            with torch.no_grad():  # make gain and projection non-trivial
+                model.ple_context_norm.weight.uniform_(0.5, 2.0)
+            self.check_against_reference(model, ple_component_stats(model))
+
+    def test_deterministic_and_json_serialisable(self):
+        model = tiny_model()
+        first, second = ple_component_stats(model), ple_component_stats(model)
+        self.assertEqual(first, second)
+        json.dumps(first)
+        self.assertEqual(set(first), {"static_rms", "context_rms", "ratio_median", "ratio_p10",
+                                      "ratio_p90", "ratio_median_by_layer"})
+
+    def test_no_side_effects_on_rng_grads_modes_or_weights(self):
+        model = tiny_model()
+        model.train()
+        model.ple_embedding.weight.grad = torch.full_like(model.ple_embedding.weight, 0.25)
+        before_state = {k: v.clone() for k, v in model.state_dict().items()}
+        modes = [m.training for m in model.modules()]
+        rng = torch.get_rng_state()
+        ple_component_stats(model, torch.arange(V))
+        self.assertTrue(torch.equal(torch.get_rng_state(), rng))
+        self.assertTrue(torch.equal(model.ple_embedding.weight.grad, torch.full((V, LAYERS * DIM), 0.25)))
+        self.assertTrue(all(p.grad is None for n, p in model.named_parameters() if n != "ple_embedding.weight"))
+        self.assertEqual([m.training for m in model.modules()], modes)
+        for k, v in model.state_dict().items():
+            self.assertTrue(torch.equal(v, before_state[k]), k)
+
+    def test_bf16_model_is_not_modified_and_gives_finite_float_result(self):
+        model = tiny_model().to(torch.bfloat16)
+        stats = ple_component_stats(model)
+        self.assertTrue(all(p.dtype == torch.bfloat16 for p in model.parameters()))
+        self.assertTrue(np.isfinite(stats["ratio_median"]))
+
+    def test_bucket_keys_only_with_counts_and_match_numpy(self):
+        model = tiny_model()
+        self.assertNotIn("bucket_thresholds", ple_component_stats(model))
+        counts = np.array([0, 0, 1, 1, 1, 2, 2, 2, 5, 5, 5, 9, 9, 9, 9, 9], dtype=np.int64)
+        stats = ple_component_stats(model, torch.from_numpy(counts))
+        _, _, ratio = reference(model)
+        seen = counts > 0
+        lo = np.percentile(counts[seen], 33, method="lower")
+        hi = np.percentile(counts[seen], 67, method="lower")
+        rare = seen & (counts <= lo)
+        medium = seen & (counts > lo) & (counts <= hi)
+        frequent = seen & (counts > hi)
+        self.assertEqual(stats["bucket_thresholds"], [int(lo), int(hi)])
+        self.assertEqual(stats["bucket_sizes"], {"rare": int(rare.sum()), "medium": int(medium.sum()),
+                                                 "frequent": int(frequent.sum())})
+        self.assertEqual(stats["unseen_tokens"], 2)
+        self.assertEqual(stats["bucket_sizes"]["rare"] + stats["bucket_sizes"]["medium"]
+                         + stats["bucket_sizes"]["frequent"], int(seen.sum()))
+        for name, mask in (("rare", rare), ("medium", medium), ("frequent", frequent)):
+            self.assertAlmostEqual(stats[f"ratio_median_{name}"], float(np.median(ratio[mask])),
+                                   delta=1e-4 * float(np.median(ratio[mask])), msg=name)
+
+    def test_all_unseen_counts_give_null_buckets(self):
+        stats = ple_component_stats(tiny_model(), torch.zeros(V, dtype=torch.int64))
+        self.assertEqual(stats["unseen_tokens"], V)
+        self.assertEqual(stats["bucket_sizes"], {"rare": 0, "medium": 0, "frequent": 0})
+        self.assertIsNone(stats["ratio_median_rare"])
+        json.dumps(stats)
+
+    def test_bad_token_counts_raise(self):
+        model = tiny_model()
+        for bad in (torch.zeros(V + 1, dtype=torch.int64), torch.zeros(V),  # shape / float dtype
+                    torch.full((V,), -1, dtype=torch.int64), torch.zeros(V, 1, dtype=torch.int64)):
+            with self.assertRaises(ValueError):
+                ple_component_stats(model, bad)
+
+
+class OfflineScriptTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.model = tiny_model()
+        self.ckpt = self.dir / "tiny.pt"
+        torch.save({"model": self.model.state_dict(), "model_config": asdict(self.model.cfg), "step": 7}, self.ckpt)
+
+    def test_writes_json_to_out_with_metadata(self):
+        out = self.dir / "sub" / "stats.json"
+        with contextlib.redirect_stdout(io.StringIO()):
+            ple_diagnostics.main(["--checkpoint", str(self.ckpt), "--out", str(out)])
+        report = json.loads(out.read_text())
+        self.assertEqual(report["checkpoint"], str(self.ckpt))
+        self.assertEqual(report["step"], 7)
+        self.assertEqual(report["model_config"]["vocab_size"], V)
+        expected = ple_component_stats(self.model)
+        for key, value in expected.items():
+            self.assertEqual(report[key], value, key)
+        self.assertNotIn("bucket_thresholds", report)
+
+    def test_prints_to_stdout_without_out_and_uses_token_counts(self):
+        counts = np.arange(V, dtype=np.int64)
+        np.save(self.dir / "counts.npy", counts)
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            ple_diagnostics.main(["--checkpoint", str(self.ckpt), "--token-counts", str(self.dir / "counts.npy")])
+        report = json.loads(buffer.getvalue())
+        self.assertEqual(report["unseen_tokens"], 1)
+        self.assertIn("bucket_thresholds", report)
+
+    def test_missing_step_is_omitted_and_bad_counts_file_rejected(self):
+        torch.save({"model": self.model.state_dict(), "model_config": asdict(self.model.cfg)}, self.ckpt)
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            ple_diagnostics.main(["--checkpoint", str(self.ckpt)])
+        self.assertNotIn("step", json.loads(buffer.getvalue()))
+        np.save(self.dir / "bad.npy", np.zeros(V + 3, dtype=np.int64))
+        with self.assertRaises(ValueError):
+            ple_diagnostics.main(["--checkpoint", str(self.ckpt), "--token-counts", str(self.dir / "bad.npy")])
+
+
+if __name__ == "__main__":
+    unittest.main()
