@@ -17,6 +17,7 @@ import torch
 import torch.nn as nn
 
 from model import MiniPLE, MiniPLEConfig
+import ple_decay
 from muon import MuonAdamW
 from sampled_softmax import CandidateBuilder, pr360_candidate_count, schedule_transitions
 from data_progress import read_progress, wait_for_tokens
@@ -176,6 +177,11 @@ def parse_args():
     p.add_argument("--beta1", type=float, default=0.9)
     p.add_argument("--beta2", type=float, default=0.95)
     p.add_argument("--grad-clip", type=float, default=1.0)
+    p.add_argument("--ple-decay", choices=["off", "eager", "lazy"], default="off",
+                   help="Decoupled weight decay on the static PLE table: off (baseline), "
+                        "eager (all rows every step) or lazy (rows with a non-zero gradient)")
+    p.add_argument("--ple-weight-decay", type=float, default=0.1,
+                   help="PLE decay coefficient lambda (>= 0); ignored when --ple-decay off")
 
     p.add_argument("--eval-interval", type=int, default=250)
     p.add_argument(
@@ -478,6 +484,7 @@ def main():
                  "log_interval", "ce_chunk_size"):
         if getattr(args, name) <= 0:
             raise ValueError(f"--{name.replace('_', '-')} must be positive")
+    ple_decay.validate_settings(args.ple_decay, args.ple_weight_decay)
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     random.seed(args.seed)
@@ -530,6 +537,7 @@ def main():
     print(f"learned attention sinks: {cfg.n_layers * cfg.n_heads} (one logit per head)")
 
     optimizer = make_optimizer(raw_model, args, device)
+    print(ple_decay.summary_line(args.ple_decay, args.ple_weight_decay))
     scaler = torch.amp.GradScaler(
         device.type, enabled=(device.type in {"cuda", "mps"} and dtype == torch.float16)
     )
@@ -687,6 +695,7 @@ def main():
             previous = ckpt.get("args", {}).get(key, getattr(args, key))
             if previous != getattr(args, key):
                 raise ValueError(f"Resume optimizer mismatch for {key}: {previous} vs {getattr(args, key)}")
+        ple_decay.check_resume_compatible(ckpt.get("args", {}), args.ple_decay, args.ple_weight_decay)
         if "scaler" in ckpt:
             scaler.load_state_dict(ckpt["scaler"])
         ckpt_schedule = ckpt.get("schedule")
@@ -772,6 +781,10 @@ def main():
     recent_steps = 0
     window_tokens = 0
     window_start = time.perf_counter()
+    # Rows decayed / optimizer steps since the last ple_diagnostics event (spec 10.4).
+    # They start at 0 after a resume, so the first window covers post-resume steps only.
+    ple_rows_decayed = 0
+    ple_steps = 0
     log_metrics(args.out_dir, "start", step=start_step, total_steps=total_steps,
                 resume=str(args.resume) if args.resume else None,
                 args={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
@@ -849,7 +862,18 @@ def main():
             error_if_nonfinite=True,
         )
         scaler.step(optimizer)
+        if args.ple_decay != "off":
+            scale_before = scaler.get_scale() if scaler.is_enabled() else None
         scaler.update()
+        if args.ple_decay != "off":
+            # FP16 only: a lower scale after update() means GradScaler skipped this step,
+            # so skip the decay too. With BF16/FP32 the scaler is disabled; and since
+            # clip_grad_norm_(error_if_nonfinite=True) raises first, this is defensive.
+            if scale_before is None or scaler.get_scale() >= scale_before:
+                # After the optimizer update, before zero_grad deletes the lazy mask.
+                ple_rows_decayed += ple_decay.decay_after_optimizer_step(
+                    raw_model, optimizer, args.ple_decay, args.ple_weight_decay)
+        ple_steps += 1
         optimizer.zero_grad(set_to_none=True)
 
         recent_loss.add_(loss_accum)
@@ -898,6 +922,14 @@ def main():
                         tokens=(step + 1) * tokens_per_step, loss=val_loss,
                         perplexity=math.exp(min(val_loss, 20)),
                         sequences=args.eval_sequences, full_vocabulary=True)
+            log_metrics(args.out_dir, "ple_diagnostics", step=step + 1,
+                        tokens=(step + 1) * tokens_per_step,
+                        **ple_decay.ple_component_stats(raw_model),
+                        ple_decay=args.ple_decay, ple_weight_decay=args.ple_weight_decay,
+                        rows_decayed_fraction=ple_decay.rows_decayed_fraction(
+                            ple_rows_decayed, ple_steps, vocab_size))
+            ple_rows_decayed = 0
+            ple_steps = 0
 
         if step + 1 == mix_start_steps and mix_start_steps < stage1_steps:
             branch_path = args.out_dir / "mix_start.pt"

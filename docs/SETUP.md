@@ -118,6 +118,23 @@ Outputs include `metrics.jsonl`, `status`, `train.log`, `latest.pt`, milestone c
 
 To change optimizer, architecture, batch geometry, or validation behavior, edit the corresponding student copy and record the diff. `scripts/train.sh` accepts only `--resume` as a positional option; arbitrary `train.py` flags are not forwarded as a general experiment interface. Read its actual command before modifying it. `STAGE1_TOKENS`, `DECAY_TOKENS`, `MIX_START_TOKENS`, and `WARMUP_TOKENS` are explicit environment overrides, but prepared metadata and complete mixture cycles must match.
 
+### Optional: weight decay on the static PLE table
+
+Two environment variables switch on decoupled weight decay for `ple_embedding.weight` (the per-layer token table). They map to `train.py --ple-decay {off,eager,lazy}` and `--ple-weight-decay LAMBDA`.
+
+- `PLE_DECAY`: `off` (default when unset), `eager` (every row, every optimizer step) or `lazy` (only rows whose token had a non-zero gradient in that step).
+- `PLE_WEIGHT_DECAY`: lambda, default `0.1`, must be `>= 0`. Ignored when `PLE_DECAY` is unset or `off`.
+
+After each optimizer update the selected rows are multiplied by `1 - lr_adamw * lambda`. With `off` the launcher command is unchanged and training is identical to the baseline. Every validation point also logs a `ple_diagnostics` event in `metrics.jsonl` (static/contextual norm ratio and `rows_decayed_fraction`).
+
+```bash
+GPU_ID=0 OUT_DIR=runs/ple_off_3b bash scripts/train.sh
+GPU_ID=0 OUT_DIR=runs/ple_eager_3b PLE_DECAY=eager bash scripts/train.sh
+GPU_ID=0 OUT_DIR=runs/ple_lazy_3b PLE_DECAY=lazy PLE_WEIGHT_DECAY=0.1 bash scripts/train.sh
+```
+
+Resuming refuses any change of mode, or of lambda when the mode is not `off`. A checkpoint without these settings counts as `off`, so set the same `PLE_DECAY`/`PLE_WEIGHT_DECAY` when you pass `--resume`.
+
 ## 6. Resume your own interrupted run
 
 ```bash
