@@ -253,6 +253,30 @@ class FlagOffEquivalenceTests(unittest.TestCase):  # T7.1
         self.assertTrue(optimizer_states_equal(opt_a, opt_b))
 
 
+class TokenCountsFileTests(unittest.TestCase):  # Lacuna 1: --ple-token-counts loader
+    def write(self, array):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "counts.npy"
+        np.save(path, array)
+        return path
+
+    def test_valid_file_is_read_as_int64(self):
+        array = np.arange(V, dtype=np.uint32)
+        counts = ple_decay.load_token_counts(self.write(array), V)
+        self.assertEqual(counts.dtype, torch.int64)
+        self.assertEqual(counts.tolist(), array.tolist())
+
+    def test_bad_files_are_rejected(self):
+        bad = {"wrong length": np.zeros(V - 1, dtype=np.int64),
+               "2-D": np.zeros((V, 1), dtype=np.int64),
+               "float": np.zeros(V, dtype=np.float32),
+               "negative": np.full(V, -1, dtype=np.int64)}
+        for name, array in bad.items():
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "--ple-token-counts"):
+                ple_decay.load_token_counts(self.write(array), V)
+
+
 @dataclasses.dataclass
 class TrainerTinyConfig(MiniPLEConfig):
     n_layers: int = 2
@@ -361,6 +385,47 @@ class TrainerLevelTests(unittest.TestCase):  # T3/T4/T6 through train.main() on 
         for flags in (["--ple-decay", "eager"], [], ["--ple-decay", "lazy", "--ple-weight-decay", "0.2"]):
             with self.assertRaisesRegex(ValueError, "Resume PLE", msg=flags):
                 self.train_run("refused", *flags, "--resume", str(out / "mix_start.pt"))
+
+    def counts_file(self, name, array):
+        path = self.root / name
+        np.save(path, array)
+        return path
+
+    def test_token_counts_add_buckets_and_leave_training_unchanged(self):
+        counts = np.random.default_rng(1).integers(1, 50, size=32768).astype(np.int64)
+        counts[:100] = 0  # some unseen tokens
+        path = self.counts_file("counts.npy", counts)
+        out, log = self.train_run("counts_eager", "--ple-decay", "eager", "--ple-token-counts", str(path))
+        reference, _ = self.runs["eager"]
+        a = torch.load(reference / "final_l3_mix.pt", weights_only=False)["model"]
+        ckpt = torch.load(out / "final_l3_mix.pt", weights_only=False)
+        self.assertTrue(all(torch.equal(a[k], ckpt["model"][k]) for k in a))  # logging only
+
+        sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertIn(f"(sha256 {sha})", log)
+        self.assertEqual(self.events(out, "start")[0]["ple_token_counts_sha256"], sha)
+        self.assertNotIn("ple_token_counts_sha256", self.events(reference, "start")[0])
+        records = self.events(out, "ple_diagnostics")
+        self.assertEqual([r["step"] for r in records], [4, 8])
+        for r in records:
+            self.assertEqual(r["unseen_tokens"], 100)
+            self.assertEqual(sum(r["bucket_sizes"].values()), 32768 - 100)
+        for r in self.events(reference, "ple_diagnostics"):
+            self.assertNotIn("ratio_median_frequent", r)
+
+        # The last event is computed on the final weights: recompute it independently of the trainer.
+        model = MiniPLE(MiniPLEConfig.from_checkpoint(ckpt["model_config"]))
+        model.load_state_dict(ckpt["model"])
+        expected = ple_decay.ple_component_stats(model, torch.from_numpy(counts))
+        for key in ("ratio_median_rare", "ratio_median_medium", "ratio_median_frequent",
+                    "bucket_thresholds", "ratio_median"):
+            self.assertEqual(records[-1][key], expected[key], msg=key)
+
+    def test_bad_token_counts_fail_before_training(self):
+        path = self.counts_file("short.npy", np.zeros(100, dtype=np.int64))
+        with self.assertRaisesRegex(ValueError, "--ple-token-counts"):
+            self.train_run("bad_counts", "--ple-token-counts", str(path))
+        self.assertFalse((self.root / "bad_counts" / "metrics.jsonl").exists())
 
 
 if __name__ == "__main__":

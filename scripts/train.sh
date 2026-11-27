@@ -66,6 +66,10 @@ ple_args=()
 if [[ -n "${PLE_DECAY:-}" && "$PLE_DECAY" != off ]]; then
   ple_args=(--ple-decay "$PLE_DECAY" --ple-weight-decay "${PLE_WEIGHT_DECAY:-0.1}")
 fi
+# Optional, logging only, independent of PLE_DECAY: frequency-bucket diagnostics.
+if [[ -n "${PLE_TOKEN_COUNTS:-}" ]]; then
+  ple_args+=(--ple-token-counts "$PLE_TOKEN_COUNTS")
+fi
 "$python_bin" -u train.py --data-dir "$data_dir" --out-dir "$out_dir" \
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
