@@ -37,8 +37,8 @@ class LauncherPleDecayTests(unittest.TestCase):
         (data / "metadata.json").write_text("{}")  # skip the (mocked) preparation step
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("PYTHON", "OUT_DIR", "DATA_DIR", "STAGE1_TOKENS", "DECAY_TOKENS",
-                                 "MIX_START_TOKENS", "WARMUP_TOKENS", "GPU_ID",
-                                 "PLE_DECAY", "PLE_WEIGHT_DECAY")}
+                                 "MIX_START_TOKENS", "WARMUP_TOKENS", "GPU_ID", "SEED",
+                                 "PLE_DECAY", "PLE_WEIGHT_DECAY", "PLE_TOKEN_COUNTS")}
         self.env["PATH"] = str(bindir) + os.pathsep + self.env["PATH"]
         self.runs = 0
 
@@ -74,6 +74,25 @@ class LauncherPleDecayTests(unittest.TestCase):
         self.assertEqual(argv[argv.index("--ple-decay") + 1:argv.index("--ple-decay") + 4],
                          ["eager", "--ple-weight-decay", "0.1"])
         self.assertEqual(argv[-1], "0.1")  # nothing else follows without --resume
+
+    def test_seed_defaults_to_1337_and_can_be_overridden(self):
+        baseline = self.train_argv()
+        self.assertEqual(baseline[baseline.index("--seed") + 1], "1337")
+        repeat = self.train_argv(SEED="1338")
+        self.assertEqual(repeat[repeat.index("--seed") + 1], "1338")
+        repeat[repeat.index("--seed") + 1] = "1337"
+        self.assertEqual(repeat, baseline)  # nothing else changes
+
+    def test_token_counts_are_forwarded_in_any_mode(self):
+        baseline = self.train_argv()
+        self.assertNotIn("--ple-token-counts", baseline)
+        off = self.train_argv(PLE_TOKEN_COUNTS="analysis/counts.npy")
+        self.assertEqual(off[:len(baseline)], baseline)  # only appended, nothing else changes
+        self.assertEqual(off[len(baseline):], ["--ple-token-counts", "analysis/counts.npy"])
+        checkpoint = self.root / "ckpt.pt"
+        checkpoint.touch()
+        argv = self.train_argv("--resume", str(checkpoint), PLE_DECAY="eager", PLE_TOKEN_COUNTS="c.npy")
+        self.assertEqual(argv[-4:], ["--ple-token-counts", "c.npy", "--resume", str(checkpoint)])
 
 
 if __name__ == "__main__":

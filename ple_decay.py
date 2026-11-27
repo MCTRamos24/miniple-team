@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import nn
@@ -105,6 +107,22 @@ def check_resume_compatible(saved_args: dict, mode: str, weight_decay: float) ->
 def rows_decayed_fraction(rows_decayed: int, steps: int, vocab_size: int) -> float:
     """Spec 10.4: decayed rows / (optimizer steps * V) since the last log; 0.0 if no steps."""
     return rows_decayed / (steps * vocab_size) if steps else 0.0
+
+
+def load_token_counts(path: Path, vocab_size: int) -> torch.Tensor:
+    """Read a per-token-id count file (.npy) for the frequency buckets of ple_component_stats.
+
+    Checked at start-up so a bad file fails before training, not at the first validation.
+    Returns a CPU int64 tensor of shape (vocab_size,).
+    """
+    array = np.load(path, allow_pickle=False)
+    if array.ndim != 1 or array.shape[0] != vocab_size or array.dtype.kind not in "iu":
+        raise ValueError(f"--ple-token-counts must be an integer array of shape ({vocab_size},), "
+                         f"got {array.dtype} {array.shape}")
+    counts = torch.from_numpy(array.astype(np.int64))
+    if (counts < 0).any():
+        raise ValueError("--ple-token-counts must be non-negative")
+    return counts
 
 
 _COUNT_DTYPES = (torch.uint8, torch.int8, torch.int16, torch.int32, torch.int64)

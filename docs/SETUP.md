@@ -135,6 +135,10 @@ GPU_ID=0 OUT_DIR=runs/ple_lazy_3b PLE_DECAY=lazy PLE_WEIGHT_DECAY=0.1 bash scrip
 
 Resuming refuses any change of mode, or of lambda when the mode is not `off`. A checkpoint without these settings counts as `off`, so set the same `PLE_DECAY`/`PLE_WEIGHT_DECAY` when you pass `--resume`.
 
+Repeat seeds: `SEED=1338` (default `1337`) sets `train.py --seed`. The seed sets the initial weights; the data order does not depend on it within the budget (the loaders' RNG is used only when a file wraps around). Both arms of a repeat pair use the same value. Keep it unchanged when resuming.
+
+Optional frequency buckets (logging only): `PLE_TOKEN_COUNTS=analysis/token_counts_3b.npy` passes `--ple-token-counts`, so every `ple_diagnostics` event also reports `ratio_median_rare`, `ratio_median_medium`, `ratio_median_frequent`, `bucket_thresholds`, `bucket_sizes` and `unseen_tokens`. It works with any `PLE_DECAY`, including `off`, and does not change training. The file is checked before the model is built and its SHA256 is written in the `start` event; use the same file for every compared run.
+
 ## 6. Resume your own interrupted run
 
 ```bash

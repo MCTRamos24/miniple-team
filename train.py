@@ -182,6 +182,10 @@ def parse_args():
                         "eager (all rows every step) or lazy (rows with a non-zero gradient)")
     p.add_argument("--ple-weight-decay", type=float, default=0.1,
                    help="PLE decay coefficient lambda (>= 0); ignored when --ple-decay off")
+    p.add_argument("--ple-token-counts", type=Path, default=None,
+                   help="Optional .npy of per-token-id training counts (from scripts/ple_diagnostics.py "
+                        "--count-tokens); adds frequency-bucket medians to each ple_diagnostics event. "
+                        "Logging only: training is unchanged")
 
     p.add_argument("--eval-interval", type=int, default=250)
     p.add_argument(
@@ -506,6 +510,10 @@ def main():
         json.dumps(meta, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
     vocab_size = int(meta["vocab_size"])
+    ple_counts, ple_counts_sha256 = None, None
+    if args.ple_token_counts is not None:  # fail before the model is built, not at the first validation
+        ple_counts = ple_decay.load_token_counts(args.ple_token_counts, vocab_size)
+        ple_counts_sha256 = sha256_file(args.ple_token_counts)
     stage1_tokens = int(meta["stage1_tokens"] if args.stage1_tokens is None else args.stage1_tokens)
     decay_tokens = int(meta["decay_tokens"] if args.decay_tokens is None else args.decay_tokens)
 
@@ -538,6 +546,8 @@ def main():
 
     optimizer = make_optimizer(raw_model, args, device)
     print(ple_decay.summary_line(args.ple_decay, args.ple_weight_decay))
+    if ple_counts is not None:
+        print(f"ple token counts: {args.ple_token_counts} (sha256 {ple_counts_sha256})")
     scaler = torch.amp.GradScaler(
         device.type, enabled=(device.type in {"cuda", "mps"} and dtype == torch.float16)
     )
@@ -788,7 +798,8 @@ def main():
     log_metrics(args.out_dir, "start", step=start_step, total_steps=total_steps,
                 resume=str(args.resume) if args.resume else None,
                 args={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
-                model_config=asdict(cfg), schedule=schedule)
+                model_config=asdict(cfg), schedule=schedule,
+                **({"ple_token_counts_sha256": ple_counts_sha256} if ple_counts is not None else {}))
 
     for step in range(start_step, total_steps):
         lr_stage = "stable" if step < stage1_steps else "decay"
@@ -924,7 +935,7 @@ def main():
                         sequences=args.eval_sequences, full_vocabulary=True)
             log_metrics(args.out_dir, "ple_diagnostics", step=step + 1,
                         tokens=(step + 1) * tokens_per_step,
-                        **ple_decay.ple_component_stats(raw_model),
+                        **ple_decay.ple_component_stats(raw_model, ple_counts),
                         ple_decay=args.ple_decay, ple_weight_decay=args.ple_weight_decay,
                         rows_decayed_fraction=ple_decay.rows_decayed_fraction(
                             ple_rows_decayed, ple_steps, vocab_size))
