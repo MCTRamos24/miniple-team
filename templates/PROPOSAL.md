@@ -1,6 +1,6 @@
 # Experiment proposal
 
-> **Draft, 27/11/2026.** Items marked **[TEAM DECISION]** are not settled yet and must be agreed before this file is final. Numbers come from the repository at `m3-acceptance-tests` (`5cdd454`, which contains `ple-decay` at `b907bf2`) and from `baselines/3b/`.
+> **Draft, 27/11/2026.** Items marked **[TEAM DECISION]** are not settled yet and must be agreed before this file is final. Numbers come from the repository at `main` (`214b573`, which includes `ple-decay` @ `b907bf2`, independent M3 acceptance tests @ `5cdd454`, launcher `SEED` override, and optional `--ple-token-counts`) and from `baselines/3b/`.
 
 - **Team / authors:** Member 1 (data and runs), Member 2 (model and implementation), Member 3 (verification and analysis).
 - **Primary track:** A (fixed budget: equal parameters, equal tokens, lower final validation CE).
@@ -16,10 +16,12 @@
     |---|---:|---:|---:|
     | RMS of `s` | 0.0200 | 0.1068 | ×5.34 |
     | RMS of `c` | 0.5046 | 0.5428 | ×1.08 |
-    | Median ‖s‖/‖c‖ | 0.0396 | 0.1876 | |
-    | Median ‖s‖/‖c‖, layer 0 | | 0.108 | |
-    | Median ‖s‖/‖c‖, layer 17 | | 0.568 | |
+    | Median ‖s‖/‖c‖ | 0.0396 | 0.1876 | ×4.73 |
+    | p90 ‖s‖/‖c‖ | 0.0466 | 0.4882 | ×10.48 |
+    | Median ‖s‖/‖c‖, layer 0 | 0.0399 | 0.1084 | ×2.72 |
+    | Median ‖s‖/‖c‖, layer 17 | 0.0397 | 0.5679 | ×14.31 |
 
+    *Pending from Member 1:* frequency-bucket breakdown (`rare` / `medium` / `frequent`) will be added once `analysis/token_counts_3b.npy` is generated from the prepared 3B corpus.
     The static part therefore does **not** dominate, contrary to our original wording of H1. It grows far more than the contextual part, and most of all in the deepest layers.
   - This growth admits two opposite readings, so we register a **two-sided** prediction:
     - **H1 (regularisation):** the undecayed table drifts without a counterweight. Decaying it with λ = 0.1, the same coefficient its contextual counterpart already receives, rebalances the two parts and **lowers** CE.
@@ -136,7 +138,7 @@
 
 - **Primary references and code revisions:**
   - Starter code `spindro/miniple-challenge` @ `9d61d15`.
-  - Treatment code `MCTRamos24/miniple-team` @ `b907bf2` (independent tests @ `5cdd454`).
+  - Treatment code `MCTRamos24/miniple-team` @ `214b573` (`ple-decay` @ `b907bf2`, M3 acceptance tests @ `5cdd454`, post-review updates @ `50b64c0`).
   - I. Loshchilov and F. Hutter, *Decoupled Weight Decay Regularization*, ICLR 2019, for decoupled decay. Our manual decay is applied after the adaptive step, unlike PyTorch's `AdamW`, which applies it before. The two differ at order η²λ; this is documented in the report.
   - K. Jordan et al., *Muon: An optimizer for hidden layers in neural networks* (2024 blog post), for the Muon group in `muon.py`.
 
@@ -147,8 +149,7 @@
   4. Lazy may decay almost every row each step, since 163,840 tokens per step cover much of the vocabulary. The ablation would then be weak.
   5. λ is not tuned, so other values are out of scope.
   6. CPU tests ran on PyTorch 2.8.0 (Member 2) and 2.15.0 (Member 3). The GPU recipe uses 2.8.0, and any comparison against the initial weights needs the run's version.
-  7. The seed-1338 runs need a `SEED` override in `scripts/train.sh`, which today hard-codes `--seed 1337` (patch `0001`).
-  8. CE per frequency bucket on the validation set (strategy P3) needs an offline evaluation script that does not exist yet.
+  7. CE per frequency bucket on the validation set (strategy P3) needs an offline evaluation script that does not exist yet.
 
 ## Experiment ledger
 
@@ -156,7 +157,7 @@
 |---|---|---:|---:|---:|---|---|
 | control (supplied) | none | 1337 | 2,999,910,400 | 10.58 (instructor's) | CE 3.0082440, supplied, not run by us; usable only after data-hash parity | Member 1: verify the 4 SHA256s |
 | control repro pilot | none | 1337 | 327,680,000 | ≈ 1.2 (est.) | planned | matches `metrics.jsonl`? (go/no-go 2) |
-| control pilot → full | none | 1338 | 327,680,000 → 2,999,910,400 | ≈ 10.6 (est.) | planned (needs `SEED`) | σ_run |
+| control pilot → full | none | 1338 | 327,680,000 → 2,999,910,400 | ≈ 10.6 (est.) | planned | σ_run |
 | candidate pilot → full | eager, λ = 0.1 (H1/H2) | 1337 | 327,680,000 → 2,999,910,400 | ≈ 10.6 (est.) | planned | Δ₁₃₃₇ |
 | ablation | lazy, λ = 0.1 (mechanism) | 1337 | 2,999,910,400 | ≈ 10.6 (est.) | planned | P4/P5 |
 | candidate repeat | eager, λ = 0.1 | 1338 | 2,999,910,400 | ≈ 10.6 (est.) | planned | Δ₁₃₃₈ |
