@@ -141,7 +141,7 @@ All checks ran on CPU (0 GPU-hours).
 |---|---|
 | `scripts/check_starter.py` | PASS |
 | `scripts/verify_artifacts.py --checkpoints none` | PASS |
-| `python -m unittest discover -s tests` | 94 OK on PyTorch 2.15.0+cpu: 82 by the implementer (also OK on 2.8.0+cpu) and 12 independent acceptance tests by Member 3 (`tests/test_m3_ple_acceptance.py`). **[Update the count if patches 0001/0002 are merged: 95 / 100.]** |
+| `python -m unittest discover -s tests` | 102 OK: 82 by the implementer (also OK on PyTorch 2.8.0+cpu), 14 independent acceptance tests by Member 3 (`tests/test_m3_ple_acceptance.py`, run on 2.15.0+cpu), 6 for `SEED` and `--ple-token-counts` |
 | Optimizer groups unchanged; parameter count 146,496,016 | pass |
 | Eager touches only the PLE table; every other tensor is bit-identical to a step without the hook | pass |
 | Eager matches the manual formula bit-for-bit; lazy decays every row that had a gradient in any of the 4 microbatches and leaves zero-gradient rows bit-identical, even when momentum moves them | pass |

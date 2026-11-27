@@ -91,7 +91,7 @@
   - About $25 at $0.30/h, with a spending cap of $40 **[TEAM DECISION if exceeded]**.
 
 - **Pilot, correctness check, and ablation:**
-  - **Correctness:** 94 CPU tests pass, `check_starter.py` passes, and the frozen references verify. The 94 are 82 written by the implementer plus 12 independent acceptance tests by Member 3 (`tests/test_m3_ple_acceptance.py`). They cover:
+  - **Correctness:** 102 CPU tests pass, `check_starter.py` passes, and the frozen references verify. The 102 are 82 written by the implementer, 14 independent acceptance tests by Member 3 (`tests/test_m3_ple_acceptance.py`) and 6 for the launcher `SEED` and `--ple-token-counts`. They cover:
     - unchanged optimizer groups and parameter count;
     - only the PLE table touched;
     - flag-off runs bit-identical to the unmodified loop over 50 steps;
