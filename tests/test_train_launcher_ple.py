@@ -37,7 +37,7 @@ class LauncherPleDecayTests(unittest.TestCase):
         (data / "metadata.json").write_text("{}")  # skip the (mocked) preparation step
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("PYTHON", "OUT_DIR", "DATA_DIR", "STAGE1_TOKENS", "DECAY_TOKENS",
-                                 "MIX_START_TOKENS", "WARMUP_TOKENS", "GPU_ID",
+                                 "MIX_START_TOKENS", "WARMUP_TOKENS", "GPU_ID", "SEED",
                                  "PLE_DECAY", "PLE_WEIGHT_DECAY")}
         self.env["PATH"] = str(bindir) + os.pathsep + self.env["PATH"]
         self.runs = 0
@@ -74,6 +74,14 @@ class LauncherPleDecayTests(unittest.TestCase):
         self.assertEqual(argv[argv.index("--ple-decay") + 1:argv.index("--ple-decay") + 4],
                          ["eager", "--ple-weight-decay", "0.1"])
         self.assertEqual(argv[-1], "0.1")  # nothing else follows without --resume
+
+    def test_seed_defaults_to_1337_and_can_be_overridden(self):
+        baseline = self.train_argv()
+        self.assertEqual(baseline[baseline.index("--seed") + 1], "1337")
+        repeat = self.train_argv(SEED="1338")
+        self.assertEqual(repeat[repeat.index("--seed") + 1], "1338")
+        repeat[repeat.index("--seed") + 1] = "1337"
+        self.assertEqual(repeat, baseline)  # nothing else changes
 
 
 if __name__ == "__main__":
