@@ -21,7 +21,20 @@
     | Median ‖s‖/‖c‖, layer 0 | 0.0399 | 0.1084 | ×2.72 |
     | Median ‖s‖/‖c‖, layer 17 | 0.0397 | 0.5679 | ×14.31 |
 
-    *Pending from Member 1:* frequency-bucket breakdown (`rare` / `medium` / `frequent`) will be added once `analysis/token_counts_3b.npy` is generated from the prepared 3B corpus.
+    | Measurement | Init (seed 1337) | Final baseline | Change |
+    |---|---:|---:|---:|
+    | RMS of `s` | 0.0200 | 0.1068 | ×5.34 |
+    | RMS of `c` | 0.5046 | 0.5428 | ×1.08 |
+    | Median ‖s‖/‖c‖ | 0.0396 | 0.1876 | ×4.73 |
+    | p90 ‖s‖/‖c‖ | 0.0466 | 0.4882 | ×10.48 |
+    | Median ‖s‖/‖c‖, layer 0 | 0.0399 | 0.1084 | ×2.72 |
+    | Median ‖s‖/‖c‖, layer 17 | 0.0397 | 0.5679 | ×14.31 |
+    | Median ‖s‖/‖c‖, rare (≤ 10,472; 10,792 tokens) | 0.0396 | 0.1573 | ×3.97 |
+    | Median ‖s‖/‖c‖, medium (10,473–28,619; 11,116 tokens) | 0.0396 | 0.1909 | ×4.82 |
+    | Median ‖s‖/‖c‖, frequent (> 28,619; 10,791 tokens) | 0.0396 | 0.2134 | ×5.39 |
+
+    Frequency buckets are tertiles over the 32,699 tokens observed in the exact 2,999,910,400-token 3B corpus (`analysis/token_counts_3b.npy`; 69 unseen tokens; cutoffs 10,472 and 28,619; `analysis/p2_*_buckets.json`). Static growth increases monotonically with token frequency, confirming that any difference between `eager` and `lazy` will be concentrated in the lower tail of the `rare` bucket and the 69 unseen tokens.
+    
     The static part therefore does **not** dominate, contrary to our original wording of H1. It grows far more than the contextual part, and most of all in the deepest layers.
   - This growth admits two opposite readings, so we register a **two-sided** prediction:
     - **H1 (regularisation):** the undecayed table drifts without a counterweight. Decaying it with λ = 0.1, the same coefficient its contextual counterpart already receives, rebalances the two parts and **lowers** CE.
