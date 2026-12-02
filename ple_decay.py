@@ -128,6 +128,40 @@ def load_token_counts(path: Path, vocab_size: int) -> torch.Tensor:
 _COUNT_DTYPES = (torch.uint8, torch.int8, torch.int16, torch.int32, torch.int64)
 
 
+BUCKET_NAMES = ("rare", "medium", "frequent")
+
+
+def _checked_counts(token_counts: torch.Tensor, vocab: int) -> torch.Tensor:
+    if token_counts.dtype not in _COUNT_DTYPES or token_counts.shape != (vocab,):
+        raise ValueError(f"token_counts must be an integer tensor of shape ({vocab},)")
+    counts = token_counts.to(dtype=torch.int64)
+    if (counts < 0).any():
+        raise ValueError("token_counts must be non-negative")
+    return counts
+
+
+def frequency_buckets(counts: torch.Tensor) -> tuple[list, dict[str, torch.Tensor]]:
+    """Training-frequency buckets of token ids from a non-negative int64 count vector.
+
+    Thresholds are the 33rd and 67th percentiles ("lower" interpolation, so they are
+    actual counts) over SEEN tokens only. rare: 0 < count <= lo; medium: lo < count <= hi;
+    frequent: count > hi; unseen: count == 0. The four masks partition the vocabulary.
+    With no seen token the thresholds are [None, None] and the three buckets are empty.
+    """
+    seen = counts > 0
+    if seen.any():
+        # "lower" returns an actual count, so the reported thresholds are integers; since
+        # counts are integers, "<= 33rd percentile" selects the same tokens as interpolating.
+        lo, hi = (int(torch.quantile(counts[seen].double(), p, interpolation="lower")) for p in (0.33, 0.67))
+        masks = {"rare": seen & (counts <= lo), "medium": (counts > lo) & (counts <= hi), "frequent": counts > hi}
+        thresholds = [lo, hi]
+    else:
+        masks = {name: seen for name in BUCKET_NAMES}
+        thresholds = [None, None]
+    masks["unseen"] = ~seen
+    return thresholds, masks
+
+
 @torch.no_grad()
 def ple_component_stats(model: nn.Module, token_counts: torch.Tensor | None = None) -> dict:
     """Norms of the static and contextual PLE parts for all tokens, from weights only.
@@ -158,22 +192,11 @@ def ple_component_stats(model: nn.Module, token_counts: torch.Tensor | None = No
     if token_counts is None:
         return stats
 
-    if token_counts.dtype not in _COUNT_DTYPES or token_counts.shape != (vocab,):
-        raise ValueError(f"token_counts must be an integer tensor of shape ({vocab},)")
-    counts = token_counts.to(device=ratio.device, dtype=torch.int64)
-    if (counts < 0).any():
-        raise ValueError("token_counts must be non-negative")
-    seen = counts > 0
-    stats["unseen_tokens"] = int((~seen).sum())
-    if seen.any():
-        # "lower" returns an actual count, so the reported thresholds are integers; since
-        # counts are integers, "<= 33rd percentile" selects the same tokens as interpolating.
-        lo, hi = (int(torch.quantile(counts[seen].double(), p, interpolation="lower")) for p in (0.33, 0.67))
-        masks = {"rare": seen & (counts <= lo), "medium": (counts > lo) & (counts <= hi), "frequent": counts > hi}
-        stats["bucket_thresholds"] = [lo, hi]
-    else:
-        masks = {name: seen for name in ("rare", "medium", "frequent")}
-        stats["bucket_thresholds"] = [None, None]
+    counts = _checked_counts(token_counts, vocab).to(ratio.device)
+    thresholds, all_masks = frequency_buckets(counts)
+    masks = {name: all_masks[name] for name in BUCKET_NAMES}
+    stats["unseen_tokens"] = int(all_masks["unseen"].sum())
+    stats["bucket_thresholds"] = thresholds
     stats["bucket_sizes"] = {name: int(mask.sum()) for name, mask in masks.items()}
     for name, mask in masks.items():  # bucket median over its tokens and all layers
         stats[f"ratio_median_{name}"] = torch.quantile(ratio[mask].flatten(), 0.5).item() if mask.any() else None

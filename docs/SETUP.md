@@ -139,6 +139,14 @@ Repeat seeds: `SEED=1338` (default `1337`) sets `train.py --seed`. The seed sets
 
 Optional frequency buckets (logging only): `PLE_TOKEN_COUNTS=analysis/token_counts_3b.npy` passes `--ple-token-counts`, so every `ple_diagnostics` event also reports `ratio_median_rare`, `ratio_median_medium`, `ratio_median_frequent`, `bucket_thresholds`, `bucket_sizes` and `unseen_tokens`. It works with any `PLE_DECAY`, including `off`, and does not change training. The file is checked before the model is built and its SHA256 is written in the `start` event; use the same file for every compared run.
 
+Per-frequency-bucket validation CE (offline, any checkpoint; it groups the same per-target losses that `evaluate_loss.py` averages, by the training count of the target token):
+
+```bash
+python scripts/evaluate_bucket_ce.py --checkpoint baselines/3b/final_l3_mix.pt --device cpu --dtype fp32 --out runs/validation_buckets_baseline.json
+```
+
+`--token-counts` defaults to `analysis/token_counts_3b.npy` (a bad file is refused before the checkpoint is loaded). The output lists, for rare / medium / frequent / unseen, the number of validation targets, the mean CE and the loss sum, plus the total and the CE recomputed with `train.evaluate()`. On CPU in fp32 the two totals must agree within 1e-6, otherwise the script fails; on GPU the difference is recorded, not asserted. The bucket with no validation targets (unseen) has `ce: null`. Use the same `--batch-size`, device and dtype for compared checkpoints.
+
 ## 6. Resume your own interrupted run
 
 ```bash
