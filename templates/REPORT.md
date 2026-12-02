@@ -3,7 +3,7 @@
 > **Draft, 27/11/2026.**
 > - Method and Reproduction (the implementation part) are drafted by Member 2.
 > - Sections marked **[AFTER RUNS]** stay empty until measured. No number in them may be estimated.
-> - Code references are to `MCTRamos24/miniple-team` `main` @ `fbc2524`, which contains the treatment (`b907bf2`), Member 3's independent tests (`5cdd454`) and the optional `--ple-token-counts` (`cc31cfd`). The per-bucket CE evaluator is on branch `m2-bucket-ce`, not yet merged; update this line to the final commit.
+> - Code references are to `MCTRamos24/miniple-team` `main` @ `b676ecd`, which contains the treatment (`b907bf2`), Member 3's independent tests (`5cdd454`), the optional `--ple-token-counts` (`cc31cfd`) and the bucket-CE evaluator (`9d3732a`, PR #6).
 
 ## Question and claim
 
@@ -113,7 +113,7 @@ The treatment is the diff `9d61d15..b907bf2`:
 - `docs/SETUP.md`;
 - new files `ple_decay.py`, `scripts/ple_diagnostics.py` and tests.
 
-Member 3's audit confirmed that no protected file (`baselines/`, `model.py`, `muon.py`, `sampled_softmax.py`, `validation_reference.py`, `prepare_data.py`, the evaluators, `check_starter.py`) was modified. The treatment, Member 3's tests, the `SEED` launcher option and the optional `--ple-token-counts` are merged on `main` @ `fbc2524` (PRs #1–#5, `MCTRamos24/miniple-team`; PR #5 is the P2 bucket analysis). The per-bucket CE evaluator (`ple_decay.frequency_buckets`, `scripts/evaluate_bucket_ce.py`, `tests/test_bucket_ce.py`) is on branch `m2-bucket-ce` and is not merged: **add its commit here once merged.**
+Member 3's audit confirmed that no protected file (`baselines/`, `model.py`, `muon.py`, `sampled_softmax.py`, `validation_reference.py`, `prepare_data.py`, the evaluators, `check_starter.py`) was modified. The treatment, Member 3's tests, the `SEED` launcher option and the optional `--ple-token-counts` are merged on `main` @ `fbc2524` (PRs #1–#5, `MCTRamos24/miniple-team`; PR #5 is the P2 bucket analysis). The per-bucket CE evaluator (`ple_decay.frequency_buckets`, `scripts/evaluate_bucket_ce.py`, `tests/test_bucket_ce.py`) was merged in PR #6 (`9d3732a`, merge `b676ecd`).
 
 | Code | Role |
 |---|---|
