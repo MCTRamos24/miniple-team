@@ -3,7 +3,7 @@
 > **Draft, 27/11/2026.**
 > - Method and Reproduction (the implementation part) are drafted by Member 2.
 > - Sections marked **[AFTER RUNS]** stay empty until measured. No number in them may be estimated.
-> - Code references are to `MCTRamos24/miniple-team` @ `b907bf2` (treatment) and `5cdd454` (independent tests).
+> - Code references are to `MCTRamos24/miniple-team` `main` @ `fbc2524`, which contains the treatment (`b907bf2`), Member 3's independent tests (`5cdd454`) and the optional `--ple-token-counts` (`cc31cfd`). The per-bucket CE evaluator is on branch `m2-bucket-ce`, not yet merged; update this line to the final commit.
 
 ## Question and claim
 
@@ -34,7 +34,11 @@
 | median ‖s‖/‖c‖ | 0.0396 | 0.1876 | 4.73× |
 | p10 / p90 | 0.0337 / 0.0466 | 0.1094 / 0.4882 | |
 | median, layer 0 / layer 17 | 0.0399 / 0.0397 | 0.1084 / 0.5679 | 2.72× / 14.31× |
+| median ‖s‖/‖c‖, rare tokens (training count ≤ 10,472) | 0.0396 | 0.1573 | 3.97× |
+| median ‖s‖/‖c‖, medium tokens (10,472 < count ≤ 28,619) | 0.0396 | 0.1909 | 4.82× |
+| median ‖s‖/‖c‖, frequent tokens (count > 28,619) | 0.0396 | 0.2134 | 5.39× |
 
+- **Frequency buckets.** Token ids are split by their count in the 2,999,910,400 training tokens (`analysis/token_counts_3b.npy`). The cutoffs are the 33rd and 67th percentiles over the seen tokens: 10,472 and 28,619. The buckets hold 10,792 / 11,116 / 10,791 token ids (rare / medium / frequent), and 69 ids never occur in training. Each bucket median is over its tokens and all 18 layers. The ratio grows in every bucket, and more for frequent tokens (×5.39) than for rare ones (×3.97). Source: `analysis/p2_init_buckets.json` and `analysis/p2_baseline_buckets.json`.
 - The static part grows about five times more than the contextual part, and its relative weight increases with depth (not strictly monotonically: there is a small dip at layers 7–8).
 - It does **not** dominate: the median ratio stays below 0.6 in every layer.
 - The initialisation column was computed with PyTorch 2.8.0+cpu. It equals a run's true initial weights only on the same PyTorch version.
@@ -58,6 +62,7 @@ $$ s_r \leftarrow (1 - \eta_t \lambda)\, s_r $$
 - The two differ by η² λ u_t. Adam's update direction u_t is normalised elementwise (|u_t| is of order 1), and η ≤ 6e-4 and λ = 0.1. The extra term is therefore at most about 3.6 × 10⁻⁸ per element per step, a factor ηλ ≤ 6 × 10⁻⁵ smaller than the adaptive step itself.
 - **Strength of the decay.** Summed over the schedule (10M-token warmup, constant 6e-4 to update 12,817, then linear decay to 0 at update 18,310), the AdamW learning rate is ≈ 9.32. A row that never received a gradient would end at e^(−0.932) ≈ 39% of its norm. After the 2,000-update pilot the sum is only ≈ 1.18, about an 11% shrink.
 - **Why not a third optimizer group.** `MuonAdamW` requires each parameter to be in exactly one group, and resuming checks the group structure. The table therefore stays in the AdamW group with decay 0, and the decay is applied by hand. The optimizer, its state and every other tensor are unchanged.
+- **Optional `--ple-token-counts` (logging only).** With `PLE_TOKEN_COUNTS=analysis/token_counts_3b.npy`, every `ple_diagnostics` event also reports the per-bucket medians, `bucket_thresholds`, `bucket_sizes` and `unseen_tokens`. The file is validated before the model is built, and its SHA256 is written in the `start` event as `ple_token_counts_sha256` (`train.py`, only when the flag is set). It does not change training and works with any `PLE_DECAY`, including `off`.
 
 ### Controlled variables
 
@@ -87,6 +92,9 @@ Further details:
   - the median, p10 and p90 of the ratio, and its median per layer;
   - `rows_decayed_fraction` since the previous event;
   - optionally, per-frequency-bucket medians.
+- **Per-bucket validation CE (P3, P5).** `scripts/evaluate_bucket_ce.py` groups the same 262,144 per-target full-vocabulary losses that `evaluate_loss.py` averages, by the training count of the **target** token, using `ple_decay.frequency_buckets` (cutoffs 10,472 / 28,619). It also recomputes the official CE with `train.evaluate()` and requires the bucketed total to match it (≤ 1e-6 in fp32 on CPU; recorded only on GPU, where Liger and chunked numerics differ). It adds no new score: the total is the primary metric.
+  - **The buckets are very unbalanced on the validation targets:** rare 5,531, medium 16,349, frequent 240,264, unseen 0 (of 262,144). The unseen bucket is empty, so its CE is `null`.
+  - **The rare bucket is small,** so a difference in its CE needs an uncertainty before P5 is read from it. Plan: a bootstrap over the validation sequences (or contiguous blocks), not over individual tokens, because neighbouring targets share context. **[AFTER RUNS: not yet implemented or run.]**
 
 ### Borrowed techniques and code
 
@@ -105,7 +113,7 @@ The treatment is the diff `9d61d15..b907bf2`:
 - `docs/SETUP.md`;
 - new files `ple_decay.py`, `scripts/ple_diagnostics.py` and tests.
 
-Member 3's audit confirmed that no protected file (`baselines/`, `model.py`, `muon.py`, `sampled_softmax.py`, `validation_reference.py`, `prepare_data.py`, the evaluators, `check_starter.py`) was modified. **[If patches 0001/0002 are merged, add their commits here.]**
+Member 3's audit confirmed that no protected file (`baselines/`, `model.py`, `muon.py`, `sampled_softmax.py`, `validation_reference.py`, `prepare_data.py`, the evaluators, `check_starter.py`) was modified. The treatment, Member 3's tests, the `SEED` launcher option and the optional `--ple-token-counts` are merged on `main` @ `fbc2524` (PRs #1–#5, `MCTRamos24/miniple-team`; PR #5 is the P2 bucket analysis). The per-bucket CE evaluator (`ple_decay.frequency_buckets`, `scripts/evaluate_bucket_ce.py`, `tests/test_bucket_ce.py`) is on branch `m2-bucket-ce` and is not merged: **add its commit here once merged.**
 
 | Code | Role |
 |---|---|
@@ -114,21 +122,24 @@ Member 3's audit confirmed that no protected file (`baselines/`, `model.py`, `mu
 | `train.py` training step | `scaler.step` → `scaler.update` → decay hook → `zero_grad`; the hook is never called when the mode is `off` |
 | `ple_decay.check_resume_compatible` | refuses to resume with a different mode, or a different λ when decay is on; a checkpoint without the keys counts as `off` / 0.1 |
 | `ple_decay.ple_component_stats` | weight-only diagnostics on float32 copies (model, RNG and gradients untouched) |
+| `ple_decay.frequency_buckets` | the one definition of the rare / medium / frequent / unseen split (33rd and 67th percentile of the seen counts, `interpolation="lower"`), shared by `ple_component_stats` and the bucket-CE evaluator |
+| `scripts/evaluate_bucket_ce.py` | validation CE grouped by the training frequency of the target token; only groups the per-target losses that `evaluate_loss.py` averages |
 | `scripts/ple_diagnostics.py` | offline P2 on a checkpoint (`--checkpoint`) or on a fresh initialisation (`--fresh-init`); per-id training counts (`--count-tokens`) |
-| `scripts/train.sh` | `PLE_DECAY`, `PLE_WEIGHT_DECAY` (and `SEED`, `PLE_TOKEN_COUNTS` with the patches); with nothing set, the command equals the baseline's |
+| `scripts/train.sh` | `PLE_DECAY`, `PLE_WEIGHT_DECAY` (and `SEED`, `PLE_TOKEN_COUNTS`); with nothing set, the command equals the baseline's |
 
 ### Commands
 
 ```bash
 python -u prepare_data.py --out-dir data/ultrafineweb_3b
 (cd data/ultrafineweb_3b && sha256sum --check ../../baselines/3b/data.sha256)
-GPU_ID=0 OUT_DIR=runs/ple_eager_1337 PLE_DECAY=eager bash scripts/train.sh
-GPU_ID=0 OUT_DIR=runs/ple_lazy_1337  PLE_DECAY=lazy  bash scripts/train.sh
-GPU_ID=0 OUT_DIR=runs/off_1338       SEED=1338       bash scripts/train.sh
-GPU_ID=0 OUT_DIR=runs/ple_eager_1338 PLE_DECAY=eager SEED=1338 bash scripts/train.sh
+GPU_ID=0 OUT_DIR=runs/ple_eager_1337 PLE_DECAY=eager PLE_TOKEN_COUNTS=analysis/token_counts_3b.npy bash scripts/train.sh
+GPU_ID=0 OUT_DIR=runs/ple_lazy_1337  PLE_DECAY=lazy  PLE_TOKEN_COUNTS=analysis/token_counts_3b.npy bash scripts/train.sh
+GPU_ID=0 OUT_DIR=runs/off_1338       SEED=1338       PLE_TOKEN_COUNTS=analysis/token_counts_3b.npy bash scripts/train.sh
+GPU_ID=0 OUT_DIR=runs/ple_eager_1338 PLE_DECAY=eager SEED=1338 PLE_TOKEN_COUNTS=analysis/token_counts_3b.npy bash scripts/train.sh
 # resume: same variables, then  --resume runs/<run>/latest.pt
 python scripts/evaluate_loss.py --checkpoint runs/<run>/final_l3_mix.pt --batch-size 20 --out runs/<run>/validation.json
 python scripts/ple_diagnostics.py --checkpoint runs/<run>/final_l3_mix.pt --token-counts analysis/token_counts_3b.npy --out analysis/p2_<run>.json
+python scripts/evaluate_bucket_ce.py --checkpoint runs/<run>/final_l3_mix.pt --batch-size 20 --out runs/<run>/validation_buckets.json  # add --device cpu --dtype fp32 for the exact check
 ```
 
 **[AFTER RUNS]** Environment (GPU/UUID, driver, CUDA, PyTorch 2.8.0, FlashAttention/Liger versions), host, checkpoint SHA256s, artifact locations.
@@ -141,7 +152,8 @@ All checks ran on CPU (0 GPU-hours).
 |---|---|
 | `scripts/check_starter.py` | PASS |
 | `scripts/verify_artifacts.py --checkpoints none` | PASS |
-| `python -m unittest discover -s tests` | 102 OK: 82 by the implementer (also OK on PyTorch 2.8.0+cpu), 14 independent acceptance tests by Member 3 (`tests/test_m3_ple_acceptance.py`, run on 2.15.0+cpu), 6 for `SEED` and `--ple-token-counts` |
+| `python -m unittest discover -s tests` | 107 OK: 82 by the implementer (also OK on PyTorch 2.8.0+cpu), 14 independent acceptance tests by Member 3 (`tests/test_m3_ple_acceptance.py`, run on 2.15.0+cpu), 6 for `SEED` and `--ple-token-counts`, 5 for the bucket-CE evaluator (`tests/test_bucket_ce.py`) |
+| Bucket-CE evaluator (CPU, tiny model): bucket targets sum to the total; total equals `train.evaluate()` within 1e-6; per-bucket CE equals an independent full-logit computation; independent of batch size; a bad counts file is refused before the model runs. `frequency_buckets` refactor leaves the 102 earlier tests unchanged. Deliberate break (bucketing by the input token instead of the target) is caught by the per-bucket test | pass |
 | Optimizer groups unchanged; parameter count 146,496,016 | pass |
 | Eager touches only the PLE table; every other tensor is bit-identical to a step without the hook | pass |
 | Eager matches the manual formula bit-for-bit; lazy decays every row that had a gradient in any of the 4 microbatches and leaves zero-gradient rows bit-identical, even when momentum moves them | pass |
@@ -155,6 +167,7 @@ All checks ran on CPU (0 GPU-hours).
 - `ple_rows_decayed` and `ple_steps` are not stored in checkpoints. After a resume, the first `rows_decayed_fraction` window covers only the steps after the resume. This makes no difference when resuming from `latest.pt`, which is saved on the validation grid.
 - `scripts/ple_diagnostics.py` reports a checkpoint's stored 0-indexed `step` (18309 for the final checkpoint). `metrics.jsonl` and `evaluate_loss.py` use completed updates (18310). Plots use completed updates.
 - Lazy mode adds one device synchronisation per step to count rows. **[AFTER RUNS: measured token/s.]**
+- The off-mode check ("bit-identical if deterministic, otherwise within 1e-6", strategy Table 8) uses a tolerance close to the scale of the decay's own effect in the first steps. On the GPU, the off-mode comparison must therefore be judged against the unmodified-versus-unmodified run-to-run noise, not against 1e-6 alone. **[AFTER RUNS: measured noise.]**
 - The FP16 branch that skips the decay when `GradScaler` skips a step is defensive and untested, because training uses BF16.
 
 ## Results
