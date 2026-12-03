@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "status": "planned_not_launched",
+  "track": "A bounded diagnostic",
+  "run_name": "compare_1b_lazy",
+  "hypothesis": "PLE table regularization may change frozen next-token CE; eager versus lazy tests the effect of decaying untouched rows.",
+  "code_revision_or_patch": {
+    "revision": "ecdc45849b47e33f8d5dbf9f65a337ce1aac0b66",
+    "working_tree_dirty": true,
+    "runner_sha256": "9a0d402f81c1b9fe9f41a945a3a570fb7783d79461a4c450fc86cff20fe5199b"
+  },
+  "command": "modal run --detach scripts/modal_1b.py",
+  "seed": 1337,
+  "starting_condition": "random initialization",
+  "base_checkpoint_sha256": null,
+  "inherited_training_tokens": null,
+  "parameters": {
+    "unique_total_during_training": null,
+    "trainable": null,
+    "active_per_token": null,
+    "auxiliary": null,
+    "deployed": null
+  },
+  "data": {
+    "manifest": null,
+    "tokenizer_sha256": null,
+    "validation_sha256": null,
+    "sources_and_revisions": [],
+    "mixture_by_token_count": null,
+    "nonpadding_token_exposures": 999915520,
+    "replayed_tokens": null,
+    "auxiliary_prediction_events": null,
+    "sft_unmasked_response_tokens": null
+  },
+  "training": {
+    "effective_batch_tokens": 163840,
+    "context_length": 2048,
+    "optimizer_and_schedule": "Original 3B schedule; stop after 6103 updates; PLE decay lazy lambda=0.1",
+    "precision": "bf16",
+    "eval_grid_tokens": 40960000,
+    "all_attempts_gpu_hours": null
+  },
+  "evaluation": {
+    "final_ce": null,
+    "target_ce": 3.0082439556717873,
+    "target_reached": null,
+    "preceding_evaluation": null,
+    "qualifying_evaluation": null,
+    "actual_evaluation_token_positions": [],
+    "checkpoint_sha256": null,
+    "benchmark_outputs": [],
+    "task_specific_outputs": [],
+    "test_set_status": null
+  },
+  "timing": {
+    "definition": null,
+    "process_to_target_seconds": null,
+    "training_start_to_target_seconds": null,
+    "compile_cache_policy": null,
+    "segments_and_interruptions": [],
+    "preprocessing_seconds": null,
+    "peak_allocated_gib": null,
+    "peak_reserved_gib": null
+  },
+  "environment": {
+    "gpu_model_and_uuid": null,
+    "gpu_power_clock_policy": null,
+    "driver_cuda_pytorch": null,
+    "package_versions_file": null,
+    "cpu_ram_storage": null,
+    "compile_and_thread_settings": null
+  },
+  "correctness_checks": [],
+  "limitations": [
+    "Planned token count, not measured exposures; no run launched.",
+    "Compute allocation pending.",
+    "A10G differs from official RTX 3090 protocol.",
+    "Bounded prefix of 3B schedule, not a fully cooled-down 1B recipe or final Track A result."
+  ]
+}

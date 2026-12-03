@@ -1,0 +1,8 @@
+{
+  "comparison_id": "a0b90dc5830a",
+  "function_call_id": "fc-01M8XQ8JY7SEPP8DK7XGY899RD",
+  "budget_usd": 25,
+  "per_arm_timeout_seconds": 28800,
+  "eager": "/runs/compare_1b_eager_a0b90dc5830a",
+  "lazy": "/runs/compare_1b_lazy_a0b90dc5830a"
+}

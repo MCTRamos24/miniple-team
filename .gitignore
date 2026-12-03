@@ -1,16 +1,43 @@
-# Student-generated environments, data, checkpoints, and runs.
-.venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.DS_Store
+# Prepared training data and generated training runs.
 /data/
 /runs/
 /checkpoints/
+
+# Model weights and binary data; the frozen validation reference is versioned.
 *.pt
+*.pth
+*.ckpt
+*.safetensors
 *.bin
 !/baselines/validation/val_l2.bin
+
+# Local Python environments and caches.
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local credentials and configuration; example files may be committed.
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Temporary downloads, editor files, and OS metadata.
 *.tmp
 *.part
+*.swp
+*.swo
+*~
 ~$*
-# Supplied small baseline figures and JSON records remain versioned.
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

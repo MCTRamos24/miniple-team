@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "status": "completed_bounded_run_and_cpu_bucket_evaluation",
+  "track": "A (bounded diagnostic; not full-budget submission)",
+  "run_name": "compare_1b_lazy_a0b90dc5830a",
+  "hypothesis": "Eager decay versus gradient-selected lazy decay tests whether regularization of untouched PLE rows changes next-token CE.",
+  "code_revision_or_patch": {
+    "evaluation": {
+      "evaluation_revision": "ecdc45849b47e33f8d5dbf9f65a337ce1aac0b66",
+      "working_tree_dirty": true,
+      "evaluation_source_sha256": {
+        "scripts/evaluate_bucket_ce.py": "aa8c61523f7efa978d06fd1b3a800bcf6e95b96a1a7c7439c5be7ccd892cf4ce",
+        "scripts/evaluate_loss.py": "bbaffce6fb4ca808e7be43b080eecd07fe734328f6cd58f926a9d2f62ff337f3",
+        "model.py": "e2218ba9eabc72a205e007814bde4f3d638874196e9d171b8078e87755e5f75c",
+        "ple_decay.py": "d996273d0ec2384434b74f569aedd21c4900dac8863b2a2bb6694c14d0b46586",
+        "train.py": "c633ace82d68c50090eca0528fa8eaabf4a1d18aaedb444576eb3ba1581c869e",
+        "validation_reference.py": "6c432ed5eac2800d936dc21627bdc4c10009aa7a72dd2bd65ca9279bb7183b54"
+      }
+    },
+    "training_source_sha256": {
+      "train.py": "c633ace82d68c50090eca0528fa8eaabf4a1d18aaedb444576eb3ba1581c869e",
+      "muon.py": "1e97ad21b7f2473c1d753e683c027f2f452baf9820fb54d7681c643bf16e57d8",
+      "ple_decay.py": "d996273d0ec2384434b74f569aedd21c4900dac8863b2a2bb6694c14d0b46586",
+      "validation_reference.py": "6c432ed5eac2800d936dc21627bdc4c10009aa7a72dd2bd65ca9279bb7183b54",
+      "attention_sinks.py": "53fbc80c7a58d4a5777211abd736ed64be8ab0826abe17e93db44fa440c9d95d",
+      "model.py": "e2218ba9eabc72a205e007814bde4f3d638874196e9d171b8078e87755e5f75c",
+      "sampled_softmax.py": "9035028cd44ac39a2a94bcbec9f278f4c354b4725d4271033d250c3c086cb11e",
+      "data_progress.py": "a6a8c97e015ae201f855cf07f5bb34f51718490059818b006680102e6acccda4"
+    }
+  },
+  "command": [
+    "python",
+    "-u",
+    "train.py",
+    "--data-dir",
+    "/data/ultrafineweb_3b",
+    "--out-dir",
+    "/data/runs/compare_1b_lazy_a0b90dc5830a",
+    "--stage1-tokens",
+    "2100000000",
+    "--decay-tokens",
+    "900000000",
+    "--mix-start-tokens",
+    "1500000000",
+    "--micro-batch",
+    "20",
+    "--grad-accum",
+    "4",
+    "--seq-len",
+    "2048",
+    "--lr",
+    "6e-4",
+    "--muon-lr",
+    "8e-4",
+    "--warmup-tokens",
+    "10000000",
+    "--attn",
+    "flash",
+    "--loss-backend",
+    "liger",
+    "--dtype",
+    "bf16",
+    "--sampled-softmax",
+    "pr360",
+    "--full-softmax-at-decay",
+    "--compile",
+    "--compile-mode",
+    "max-autotune-no-cudagraphs",
+    "--log-interval",
+    "10",
+    "--eval-interval",
+    "250",
+    "--eval-sequences",
+    "128",
+    "--save-interval",
+    "250",
+    "--seed",
+    "1337",
+    "--ple-decay",
+    "lazy",
+    "--ple-weight-decay",
+    "0.1",
+    "--stop-after-steps",
+    "6103"
+  ],
+  "seed": 1337,
+  "starting_condition": "random initialization",
+  "base_checkpoint_sha256": null,
+  "inherited_training_tokens": 0,
+  "parameters": {
+    "unique_total_during_training": 146496016,
+    "trainable": 146496016,
+    "active_per_token": null,
+    "auxiliary": null,
+    "deployed": null
+  },
+  "data": {
+    "manifest": "baselines/3b/data.sha256",
+    "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+    "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+    "sources_and_revisions": [],
+    "mixture_by_token_count": null,
+    "nonpadding_token_exposures": 999915520,
+    "replayed_tokens": 0,
+    "auxiliary_prediction_events": null,
+    "sft_unmasked_response_tokens": null
+  },
+  "training": {
+    "effective_batch_tokens": 163840,
+    "context_length": 2048,
+    "optimizer_and_schedule": "Unchanged 3B schedule, bounded prefix ending at update 6103; PLE lazy lambda=0.1",
+    "precision": "bf16",
+    "eval_grid_tokens": 40960000,
+    "all_attempts_gpu_hours": 4.230744874668611
+  },
+  "evaluation": {
+    "final_ce": 3.3298200741410255,
+    "target_ce": 3.0082439556717873,
+    "target_reached": false,
+    "preceding_evaluation": null,
+    "qualifying_evaluation": null,
+    "actual_evaluation_token_positions": [],
+    "checkpoint_sha256": "f8407d9622f7f1faf8a722905369740b45753898d69064a4164c72fae0880339",
+    "benchmark_outputs": [],
+    "task_specific_outputs": [
+      "analysis/modal_1b/lazy_bucket_ce.json"
+    ],
+    "test_set_status": "Public frozen development validation; no held-out test or downstream benchmarks evaluated"
+  },
+  "timing": {
+    "definition": "Training subprocess launch through exit; not official time-to-target",
+    "process_to_target_seconds": null,
+    "training_start_to_target_seconds": null,
+    "compile_cache_policy": null,
+    "segments_and_interruptions": [
+      {
+        "seconds": 15230.681548807,
+        "interrupted": false
+      }
+    ],
+    "preprocessing_seconds": null,
+    "peak_allocated_gib": null,
+    "peak_reserved_gib": null
+  },
+  "environment": {
+    "gpu_model_and_uuid": "See analysis/modal_1b/lazy_training_config.json",
+    "gpu_power_clock_policy": null,
+    "driver_cuda_pytorch": null,
+    "package_versions_file": null,
+    "cpu_ram_storage": null,
+    "compile_and_thread_settings": "max-autotune-no-cudagraphs; OMP/Inductor threads=4"
+  },
+  "correctness_checks": [
+    "Checkpoint SHA256 verified against Modal record",
+    "Actual model parameter count verified from checkpoint config",
+    "Completed updates=6103 verified",
+    "CPU fp32 bucket CE agrees with ordinary evaluator within 1e-6",
+    "Same token-count hash and bucket thresholds across both arms"
+  ],
+  "limitations": [
+    "One seed; no uncertainty estimate or significance claim.",
+    "999915520 tokens, not the full Track A budget; no learning-rate cooldown before this endpoint.",
+    "A10G hardware differs from course RTX 3090.",
+    "No matched decay-off arm at 1B; cannot infer improvement over off.",
+    "No unseen targets in frozen validation.",
+    "The final validation is a bounded-stop diagnostic, not a scheduled target-crossing opportunity.",
+    "CPU bucket evaluation uses PyTorch 2.9.1 fp32, unlike training BF16.",
+    "GPU-hours cover this arm only; prior pilots and 300M experiments have separate ledgers."
+  ],
+  "cpu_bucket_evaluation": {
+    "execution": {
+      "command": [
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-u",
+        "scripts/evaluate_bucket_ce.py",
+        "--checkpoint",
+        "/Users/simone/Documents/codice2/master degree fds/miniple challenge/miniple-team/runs/eval_1b/lazy/latest.pt",
+        "--token-counts",
+        "analysis/token_counts_3b.npy",
+        "--device",
+        "cpu",
+        "--dtype",
+        "fp32",
+        "--batch-size",
+        "1",
+        "--out",
+        "/Users/simone/Documents/codice2/master degree fds/miniple challenge/miniple-team/runs/eval_1b/lazy/bucket_ce.json"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 314.6893812910421
+    },
+    "report": "analysis/modal_1b/lazy_bucket_ce.json"
+  }
+}

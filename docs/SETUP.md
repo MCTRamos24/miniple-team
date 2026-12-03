@@ -105,6 +105,8 @@ Defaults: random initialization, seed 1337, 20 sequences per microbatch, four ac
 
 The launcher refuses to overwrite an existing run and waits if the selected GPU has a compute process. It does not reserve the GPU against another simultaneous launcher; follow the allocation system. An output-directory lock only protects that one directory.
 
+For a bounded run without changing the full training schedule, set `STOP_AFTER_STEPS` to an absolute optimizer step before the final step. For example, `STOP_AFTER_STEPS=1831` stops at 299,991,040 tokens with the default geometry. The trainer saves a resumable `latest.pt` and records an extra `diagnostic_validation` when the stop does not coincide with a scheduled validation. This extra diagnostic is not a scheduled target-crossing opportunity. To resume beyond that step, unset the option or select a later stop, while retaining the original schedule and settings.
+
 Inspect and plot a run:
 
 ```bash

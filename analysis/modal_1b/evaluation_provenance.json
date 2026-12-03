@@ -1,0 +1,12 @@
+{
+  "evaluation_revision": "ecdc45849b47e33f8d5dbf9f65a337ce1aac0b66",
+  "working_tree_dirty": true,
+  "evaluation_source_sha256": {
+    "scripts/evaluate_bucket_ce.py": "aa8c61523f7efa978d06fd1b3a800bcf6e95b96a1a7c7439c5be7ccd892cf4ce",
+    "scripts/evaluate_loss.py": "bbaffce6fb4ca808e7be43b080eecd07fe734328f6cd58f926a9d2f62ff337f3",
+    "model.py": "e2218ba9eabc72a205e007814bde4f3d638874196e9d171b8078e87755e5f75c",
+    "ple_decay.py": "d996273d0ec2384434b74f569aedd21c4900dac8863b2a2bb6694c14d0b46586",
+    "train.py": "c633ace82d68c50090eca0528fa8eaabf4a1d18aaedb444576eb3ba1581c869e",
+    "validation_reference.py": "6c432ed5eac2800d936dc21627bdc4c10009aa7a72dd2bd65ca9279bb7183b54"
+  }
+}

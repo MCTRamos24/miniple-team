@@ -345,6 +345,17 @@ class TrainerLevelTests(unittest.TestCase):  # T3/T4/T6 through train.main() on 
         return [r for r in map(json.loads, (out / "metrics.jsonl").read_text().splitlines())
                 if r["event"] == kind]
 
+    def test_bounded_run_saves_resumable_checkpoint_without_changing_schedule(self):
+        out, _ = self.train_run("bounded_eager", "--ple-decay", "eager", "--stop-after-steps", "3")
+        self.assertEqual(self.events(out, "stopped")[0]["step"], 3)
+        self.assertEqual(self.events(out, "diagnostic_validation")[0]["step"], 3)
+        self.assertFalse((out / "final_l3_mix.pt").exists())
+        resumed, _ = self.train_run("bounded_resume", "--ple-decay", "eager", "--resume", str(out / "latest.pt"))
+        expected = torch.load(self.runs["eager"][0] / "final_l3_mix.pt", weights_only=False)["model"]
+        actual = torch.load(resumed / "final_l3_mix.pt", weights_only=False)["model"]
+        self.assertEqual(expected.keys(), actual.keys())
+        self.assertTrue(all(torch.equal(expected[key], actual[key]) for key in expected))
+
     def test_startup_line_and_diagnostics_events(self):
         for mode, expected in (("eager", 1.0), ("lazy", None)):
             out, log = self.runs[mode]

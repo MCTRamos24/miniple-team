@@ -1,0 +1,42 @@
+{
+  "status": "completed",
+  "tokens_per_arm": 999915520,
+  "device": "cpu",
+  "dtype": "fp32",
+  "seed": 1337,
+  "buckets": {
+    "rare": {
+      "targets": 5531,
+      "eager_ce": 4.975018456632834,
+      "lazy_ce": 4.970488094303712,
+      "lazy_minus_eager": -0.004530362329122184
+    },
+    "medium": {
+      "targets": 16349,
+      "eager_ce": 4.676150172587603,
+      "lazy_ce": 4.68026554787849,
+      "lazy_minus_eager": 0.004115375290886902
+    },
+    "frequent": {
+      "targets": 240264,
+      "eager_ce": 3.2007469739719743,
+      "lazy_ce": 3.199839015108144,
+      "lazy_minus_eager": -0.0009079588638303271
+    },
+    "unseen": {
+      "targets": 0,
+      "eager_ce": null,
+      "lazy_ce": null,
+      "lazy_minus_eager": null
+    }
+  },
+  "reports": {
+    "eager": "/Users/simone/Documents/codice2/master degree fds/miniple challenge/miniple-team/runs/eval_1b/eager/bucket_ce.json",
+    "lazy": "/Users/simone/Documents/codice2/master degree fds/miniple challenge/miniple-team/runs/eval_1b/lazy/bucket_ce.json"
+  },
+  "total": {
+    "eager": 3.33019820102567,
+    "lazy": 3.329527100440225,
+    "lazy_minus_eager": -0.0006711005854449503
+  }
+}

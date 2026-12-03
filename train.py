@@ -231,6 +231,8 @@ def parse_args():
 
     p.add_argument("--seed", type=int, default=1337)
     p.add_argument("--resume", type=Path, default=None)
+    p.add_argument("--stop-after-steps", type=int, default=None,
+                   help="Stop after this absolute optimizer step, saving a resumable checkpoint and diagnostic validation")
     return p.parse_args()
 
 
@@ -782,6 +784,8 @@ def main():
 
     if start_step > total_steps:
         raise ValueError("Checkpoint is already beyond the final update")
+    if args.stop_after_steps is not None and not start_step < args.stop_after_steps < total_steps:
+        raise ValueError("--stop-after-steps must be after the resume step and before the final step")
 
     raw_model.train()
     optimizer.zero_grad(set_to_none=True)
@@ -972,6 +976,22 @@ def main():
                 stage1_loader, decay_l3_loader, decay_l2_loader, val_loader, sampled_builder
             )
             save_checkpoint(latest, raw_model, optimizer, step, states, args, schedule, scaler)
+
+        if args.stop_after_steps is not None and step + 1 == args.stop_after_steps:
+            # An extra diagnostic is not a scheduled crossing opportunity.
+            if args.eval_interval <= 0 or (step + 1) % args.eval_interval != 0:
+                val_loss = evaluate(raw_model, val_loader, args.eval_sequences, device, dtype)
+                print(f"  diagnostic validation L2 loss: {val_loss:.4f}")
+                log_metrics(args.out_dir, "diagnostic_validation", step=step + 1,
+                            tokens=(step + 1) * tokens_per_step, loss=val_loss,
+                            sequences=args.eval_sequences, full_vocabulary=True)
+            states = all_loader_states(stage1_loader, decay_l3_loader, decay_l2_loader, val_loader, sampled_builder)
+            latest = args.out_dir / "latest.pt"
+            save_checkpoint(latest, raw_model, optimizer, step, states, args, schedule, scaler)
+            log_metrics(args.out_dir, "stopped", step=step + 1,
+                        tokens=(step + 1) * tokens_per_step, checkpoint=str(latest))
+            print(f"Stopped at requested step {step + 1}; saved {latest}")
+            return
 
     states = all_loader_states(stage1_loader, decay_l3_loader, decay_l2_loader, val_loader, sampled_builder)
     final_path = args.out_dir / "final_l3_mix.pt"

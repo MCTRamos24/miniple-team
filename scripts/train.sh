@@ -70,6 +70,9 @@ fi
 if [[ -n "${PLE_TOKEN_COUNTS:-}" ]]; then
   ple_args+=(--ple-token-counts "$PLE_TOKEN_COUNTS")
 fi
+if [[ -n "${STOP_AFTER_STEPS:-}" ]]; then
+  ple_args+=(--stop-after-steps "$STOP_AFTER_STEPS")
+fi
 "$python_bin" -u train.py --data-dir "$data_dir" --out-dir "$out_dir" \
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
