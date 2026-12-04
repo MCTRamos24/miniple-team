@@ -94,7 +94,7 @@ Further details:
   - optionally, per-frequency-bucket medians.
 - **Per-bucket validation CE (P3, P5).** `scripts/evaluate_bucket_ce.py` groups the same 262,144 per-target full-vocabulary losses that `evaluate_loss.py` averages, by the training count of the **target** token, using `ple_decay.frequency_buckets` (cutoffs 10,472 / 28,619). It also recomputes the official CE with `train.evaluate()` and requires the bucketed total to match it (≤ 1e-6 in fp32 on CPU; recorded only on GPU, where Liger and chunked numerics differ). It adds no new score: the total is the primary metric.
   - **The buckets are very unbalanced on the validation targets:** rare 5,531, medium 16,349, frequent 240,264, unseen 0 (of 262,144). The unseen bucket is empty, so its CE is `null`.
-  - **The rare bucket is small,** so a difference in its CE needs an uncertainty before P5 is read from it. Plan: a bootstrap over the validation sequences (or contiguous blocks), not over individual tokens, because neighbouring targets share context. **[AFTER RUNS: not yet implemented or run.]**
+  - **The rare bucket is small,** so a difference in its CE needs an uncertainty before P5 is read from it. `scripts/compare_bucket_ce.py` runs a paired bootstrap over the 128 validation sequences (not over individual tokens, because neighbouring targets share context): 10,000 resamples, seed 1337, the same resampled sequences for both checkpoints, reporting Δ = CE_B − CE_A as a ratio of sums, its 95% percentile interval and P(Δ < 0), for the total and each bucket. It needs the `per_sequence` output of `evaluate_bucket_ce.py` and refuses reports with different validation or token-count hashes, thresholds or sequence counts. It measures validation-set uncertainty only, **not** seed variability (σ_run needs a second seed). **[AFTER RUNS]**
 
 ### Borrowed techniques and code
 
@@ -124,6 +124,9 @@ Member 3's audit confirmed that no protected file (`baselines/`, `model.py`, `mu
 | `ple_decay.ple_component_stats` | weight-only diagnostics on float32 copies (model, RNG and gradients untouched) |
 | `ple_decay.frequency_buckets` | the one definition of the rare / medium / frequent / unseen split (33rd and 67th percentile of the seen counts, `interpolation="lower"`), shared by `ple_component_stats` and the bucket-CE evaluator |
 | `scripts/evaluate_bucket_ce.py` | validation CE grouped by the training frequency of the target token; only groups the per-target losses that `evaluate_loss.py` averages |
+| `scripts/evaluate_bucket_ce.py` `per_sequence` output | per-sequence, per-bucket loss sums and target counts (128 × 4); they sum to the existing totals and do not depend on `--batch-size` |
+| `scripts/compare_bucket_ce.py` | paired bootstrap over the validation sequences of the CE difference between two bucket-CE reports; validation-set uncertainty only, not seed variability |
+| `scripts/modal_1b.py` `off` mode / `--modes` | adds the decay-off control arm and arm selection (default `eager,lazy` unchanged); the `train.py` argv is identical to the recorded 1B eager/lazy commands except `--ple-decay`, checked by `tests/test_modal_1b_args.py`; not launched |
 | `scripts/ple_diagnostics.py` | offline P2 on a checkpoint (`--checkpoint`) or on a fresh initialisation (`--fresh-init`); per-id training counts (`--count-tokens`) |
 | `scripts/train.sh` | `PLE_DECAY`, `PLE_WEIGHT_DECAY` (and `SEED`, `PLE_TOKEN_COUNTS`); with nothing set, the command equals the baseline's |
 
@@ -152,7 +155,7 @@ All checks ran on CPU (0 GPU-hours).
 |---|---|
 | `scripts/check_starter.py` | PASS |
 | `scripts/verify_artifacts.py --checkpoints none` | PASS |
-| `python -m unittest discover -s tests` | 107 OK: 82 by the implementer (also OK on PyTorch 2.8.0+cpu), 14 independent acceptance tests by Member 3 (`tests/test_m3_ple_acceptance.py`, run on 2.15.0+cpu), 6 for `SEED` and `--ple-token-counts`, 5 for the bucket-CE evaluator (`tests/test_bucket_ce.py`) |
+| `python -m unittest discover -s tests` | 124 OK: 82 by the implementer (also OK on PyTorch 2.8.0+cpu), 14 independent acceptance tests by Member 3 (`tests/test_m3_ple_acceptance.py`, run on 2.15.0+cpu), 6 for `SEED` and `--ple-token-counts`, 5 + 2 for the bucket-CE evaluator and its per-sequence output (`tests/test_bucket_ce.py`), 7 for the paired bootstrap (`tests/test_compare_bucket_ce.py`), 7 for the 1B Modal arm argv (`tests/test_modal_1b_args.py`), 1 for `--stop-after-steps` (`tests/test_ple_training.py`) |
 | Bucket-CE evaluator (CPU, tiny model): bucket targets sum to the total; total equals `train.evaluate()` within 1e-6; per-bucket CE equals an independent full-logit computation; independent of batch size; a bad counts file is refused before the model runs. `frequency_buckets` refactor leaves the 102 earlier tests unchanged. Deliberate break (bucketing by the input token instead of the target) is caught by the per-bucket test | pass |
 | Optimizer groups unchanged; parameter count 146,496,016 | pass |
 | Eager touches only the PLE table; every other tensor is bit-identical to a step without the hook | pass |

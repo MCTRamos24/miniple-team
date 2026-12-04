@@ -147,7 +147,15 @@ Per-frequency-bucket validation CE (offline, any checkpoint; it groups the same 
 python scripts/evaluate_bucket_ce.py --checkpoint baselines/3b/final_l3_mix.pt --device cpu --dtype fp32 --out runs/validation_buckets_baseline.json
 ```
 
-`--token-counts` defaults to `analysis/token_counts_3b.npy` (a bad file is refused before the checkpoint is loaded). The output lists, for rare / medium / frequent / unseen, the number of validation targets, the mean CE and the loss sum, plus the total and the CE recomputed with `train.evaluate()`. On CPU in fp32 the two totals must agree within 1e-6, otherwise the script fails; on GPU the difference is recorded, not asserted. The bucket with no validation targets (unseen) has `ce: null`. Use the same `--batch-size`, device and dtype for compared checkpoints.
+`--token-counts` defaults to `analysis/token_counts_3b.npy` (a bad file is refused before the checkpoint is loaded). The output lists, for rare / medium / frequent / unseen, the number of validation targets, the mean CE and the loss sum, plus the total and the CE recomputed with `train.evaluate()`. On CPU in fp32 the two totals must agree within 1e-6, otherwise the script fails; on GPU the difference is recorded, not asserted. The bucket with no validation targets (unseen) has `ce: null`. Use the same `--batch-size`, device and dtype for compared checkpoints. The JSON also has `per_sequence` (loss sum and target count per validation sequence and bucket), which the comparison below needs.
+
+Compare two checkpoints' per-bucket CE with a paired bootstrap over the 128 validation sequences:
+
+```bash
+python scripts/compare_bucket_ce.py runs/validation_buckets_A.json runs/validation_buckets_B.json --out runs/bucket_compare_A_B.json
+```
+
+Reading the output: `delta` = CE_B − CE_A (negative means B is better); `95% CI` is the percentile interval over 10,000 resamples (`--resamples`, seed `--seed 1337`); `P(d<0)` is the fraction of resamples where B beats A. This is validation-set uncertainty only, not seed variability: both reports must come from the same validation file and token counts (otherwise the script refuses), and a second training seed is needed for σ_run.
 
 ## 6. Resume your own interrupted run
 
