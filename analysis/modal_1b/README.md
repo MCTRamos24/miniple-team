@@ -45,3 +45,29 @@ interpreter directly makes those fixture shebangs fail on the spaced path.
 Starter, frozen references, JSON parsing, matched run configuration and
 bucket-total consistency checks also passed. This test environment is
 distinct from the PyTorch 2.9.1 CPU environment used for the reported CE.
+
+## Decay-off control arm (prepared, NOT launched)
+
+`scripts/modal_1b.py` accepts `--modes` (comma-separated, from `eager`, `lazy`, `off`; default
+`eager,lazy`, unchanged). The `off` arm is the same bounded 1B scratch run (seed 1337, 6103 steps,
+999,915,520 tokens, same save/eval intervals) with `--ple-decay off`; `tests/test_modal_1b_args.py`
+checks the three arms' `train.py` argv differ only in the `--ple-decay` value and parse with
+`train.parse_args`. Per-arm launch (Member 1; this spends the Modal allocation, so confirm the
+remaining budget first — the existing $25 covered the eager/lazy pair only):
+
+Steps:
+
+1. Run the CPU preflight first: `modal run scripts/modal_1b.py --check-only`
+2. Confirm the remaining budget with the team
+3. Launch the off arm (command below)
+4. Record the run in `runs.md`
+
+```bash
+modal run --detach scripts/modal_1b.py --modes off
+```
+
+The receipt is `analysis/modal_1b/launch_<id>.json`. Record the attempt (command, commit, seed,
+tokens, measured GPU-h, result, and failed/interrupted attempts too) in `runs.md`, and fill
+`templates/REPORT.md` / `templates/result.json`. Compare off vs eager vs lazy at matched tokens
+with `scripts/evaluate_bucket_ce.py` and `scripts/compare_bucket_ce.py`
+(validation-set uncertainty only, not seed variability).

@@ -35,6 +35,31 @@ image = (image
 app = modal.App('miniple-1b-comparison')
 STOP_STEPS = 6103
 TOKENS_PER_STEP = 163840
+ALL_MODES = ('eager', 'lazy', 'off')   # 'off' is the decay-off control arm
+DEFAULT_MODES = ('eager', 'lazy')      # default launch behaviour is unchanged
+
+
+def build_command(mode: str, run) -> list:
+    """train.py argv for one arm. The arms differ ONLY in the --ple-decay value."""
+    if mode not in ALL_MODES:
+        raise ValueError('Expected eager, lazy or off')
+    return [
+        'python', '-u', 'train.py', '--data-dir', '/data/ultrafineweb_3b', '--out-dir', str(run),
+        '--stage1-tokens', '2100000000', '--decay-tokens', '900000000', '--mix-start-tokens', '1500000000',
+        '--micro-batch', '20', '--grad-accum', '4', '--seq-len', '2048', '--lr', '6e-4',
+        '--muon-lr', '8e-4', '--warmup-tokens', '10000000', '--attn', 'flash', '--loss-backend', 'liger',
+        '--dtype', 'bf16', '--sampled-softmax', 'pr360', '--full-softmax-at-decay', '--compile',
+        '--compile-mode', 'max-autotune-no-cudagraphs', '--log-interval', '10', '--eval-interval', '250',
+        '--eval-sequences', '128', '--save-interval', '250', '--seed', '1337', '--ple-decay', mode,
+        '--ple-weight-decay', '0.1', '--stop-after-steps', str(STOP_STEPS),
+    ]
+
+
+def parse_modes(text: str) -> tuple:
+    modes = tuple(m.strip() for m in text.split(',') if m.strip())
+    if not modes or len(set(modes)) != len(modes) or any(m not in ALL_MODES for m in modes):
+        raise ValueError(f'--modes must be distinct values from {ALL_MODES}, comma separated')
+    return modes
 
 def file_sha256(path):
     digest = hashlib.sha256()
@@ -47,21 +72,12 @@ def file_sha256(path):
 @app.function(image=image, gpu='A10', cpu=4, memory=16384,
               volumes={'/data': volume}, timeout=28800, retries=0)
 def train_arm(mode: str, comparison_id: str):
-    if mode not in ('eager', 'lazy'):
-        raise ValueError('Expected eager or lazy')
+    if mode not in ALL_MODES:
+        raise ValueError('Expected eager, lazy or off')
     volume.reload()
     run = Path('/data/runs') / f'compare_1b_{mode}_{comparison_id}'
     run.mkdir(parents=True, exist_ok=False)
-    command = [
-        'python', '-u', 'train.py', '--data-dir', '/data/ultrafineweb_3b', '--out-dir', str(run),
-        '--stage1-tokens', '2100000000', '--decay-tokens', '900000000', '--mix-start-tokens', '1500000000',
-        '--micro-batch', '20', '--grad-accum', '4', '--seq-len', '2048', '--lr', '6e-4',
-        '--muon-lr', '8e-4', '--warmup-tokens', '10000000', '--attn', 'flash', '--loss-backend', 'liger',
-        '--dtype', 'bf16', '--sampled-softmax', 'pr360', '--full-softmax-at-decay', '--compile',
-        '--compile-mode', 'max-autotune-no-cudagraphs', '--log-interval', '10', '--eval-interval', '250',
-        '--eval-sequences', '128', '--save-interval', '250', '--seed', '1337', '--ple-decay', mode,
-        '--ple-weight-decay', '0.1', '--stop-after-steps', str(STOP_STEPS),
-    ]
+    command = build_command(mode, run)
     gpu = subprocess.run(['nvidia-smi'], text=True, capture_output=True, check=True).stdout
     packages = subprocess.run(['python', '-m', 'pip', 'freeze'], text=True, capture_output=True, check=True).stdout
     source_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in REMOTE.glob('*.py')}
@@ -101,15 +117,14 @@ def train_arm(mode: str, comparison_id: str):
 
 @app.function(image=image, timeout=60000, cpu=0.125, memory=256,
               volumes={'/data': volume}, retries=0)
-def run_comparison(comparison_id: str):
+def run_comparison(comparison_id: str, modes: tuple = DEFAULT_MODES):
     preflight.remote()
-    eager = train_arm.remote('eager', comparison_id)
-    lazy = train_arm.remote('lazy', comparison_id)
+    paths = {mode: train_arm.remote(mode, comparison_id) for mode in modes}  # sequential, in order
     volume.reload()
     summary = Path('/data/runs') / f'compare_1b_{comparison_id}.json'
-    summary.write_text(json.dumps({'status': 'completed', 'eager': eager, 'lazy': lazy}, indent=2))
+    summary.write_text(json.dumps({'status': 'completed', **paths}, indent=2))
     volume.commit()
-    print(f'Completed both arms: {eager}, {lazy}')
+    print('Completed arms: ' + ', '.join(paths.values()))
 
 
 @app.function(image=image, volumes={'/data': volume}, timeout=1800, cpu=2, memory=4096)
@@ -126,16 +141,16 @@ def preflight():
 
 
 @app.local_entrypoint()
-def main(check_only: bool = False):
+def main(check_only: bool = False, modes: str = ','.join(DEFAULT_MODES)):
     if check_only:
         preflight.remote()
     else:
+        selected = parse_modes(modes)
         comparison_id = uuid.uuid4().hex[:12]
-        call = run_comparison.spawn(comparison_id)
+        call = run_comparison.spawn(comparison_id, selected)
         record = {'comparison_id': comparison_id, 'function_call_id': call.object_id,
-                  'budget_usd': 25, 'per_arm_timeout_seconds': 28800,
-                  'eager': f'/runs/compare_1b_eager_{comparison_id}',
-                  'lazy': f'/runs/compare_1b_lazy_{comparison_id}'}
+                  'budget_usd': 25, 'per_arm_timeout_seconds': 28800, 'modes': list(selected),
+                  **{mode: f'/runs/compare_1b_{mode}_{comparison_id}' for mode in selected}}
         destination = ROOT / 'analysis/modal_1b' / f'launch_{comparison_id}.json'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(json.dumps(record, indent=2) + '\n')
