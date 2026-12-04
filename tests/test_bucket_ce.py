@@ -94,6 +94,35 @@ class BucketCETests(unittest.TestCase):
                 self.assertAlmostEqual(base["buckets"][name]["loss_sum"],
                                        other["buckets"][name]["loss_sum"], places=4)
 
+    def test_per_sequence_sums_equal_totals_and_ignore_batch_size(self):
+        report = self.run_report(batch_size=2)
+        ps = report["per_sequence"]
+        self.assertEqual(ps["buckets"], list(ebc.BUCKETS))
+        loss, tgt = np.array(ps["loss_sum"]), np.array(ps["targets"])
+        self.assertEqual(loss.shape, (SEQS, len(ebc.BUCKETS)))
+        self.assertTrue((tgt.sum(axis=1) == T).all())  # every sequence has T targets
+        for j, name in enumerate(ebc.BUCKETS):
+            self.assertEqual(int(tgt[:, j].sum()), report["buckets"][name]["targets"])
+            self.assertAlmostEqual(float(loss[:, j].sum()), report["buckets"][name]["loss_sum"], places=9)
+        self.assertAlmostEqual(float(loss.sum()), report["total"]["loss_sum"], places=9)
+        for bs, rc in ((1, 3), (4, 48), (6, 2048)):
+            other = self.run_report(batch_size=bs, row_chunk=rc)["per_sequence"]
+            self.assertEqual(other["targets"], ps["targets"])
+            np.testing.assert_allclose(other["loss_sum"], ps["loss_sum"], atol=1e-4)
+
+    def test_per_sequence_rows_match_independent_computation(self):
+        ps = self.run_report(batch_size=4)["per_sequence"]
+        x = torch.from_numpy(self.tokens[:SEQS * T].astype(np.int64)).reshape(SEQS, T)
+        y = torch.from_numpy(self.tokens[1:SEQS * T + 1].astype(np.int64)).reshape(SEQS, T)
+        with torch.no_grad():
+            logits = self.model(x, return_logits=True)["logits"]
+        ce = F.cross_entropy(logits.reshape(-1, V).double(), y.reshape(-1), reduction="none").reshape(SEQS, T)
+        _, masks = frequency_buckets(self.counts)
+        for j, name in enumerate(ebc.BUCKETS):
+            sel = masks[name][y]
+            np.testing.assert_allclose(np.array(ps["loss_sum"])[:, j], (ce * sel).sum(dim=1).numpy(), atol=1e-4)
+            self.assertEqual(np.array(ps["targets"])[:, j].tolist(), sel.sum(dim=1).tolist())
+
     def test_bad_counts_rejected_before_the_model_runs(self):
         for name, array in {
             "shape": np.ones(V, dtype=np.int64),

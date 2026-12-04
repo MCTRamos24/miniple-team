@@ -47,11 +47,15 @@ def bucket_losses(model, loader, counts: torch.Tensor, sequences: int, device, d
 
     loss_sum = torch.zeros(len(BUCKETS), dtype=torch.float64, device=device)
     targets = torch.zeros(len(BUCKETS), dtype=torch.int64, device=device)
+    nb = len(BUCKETS)
+    seq_loss = torch.zeros(sequences * nb, dtype=torch.float64, device=device)  # [sequence, bucket]
+    seq_targets = torch.zeros(sequences * nb, dtype=torch.int64, device=device)
     was_training = model.training
     model.eval()
     old_state = loader.state_dict()
     loader.reset(0)
     remaining = sequences
+    offset = 0  # index of the first sequence of the current batch
     try:
         while remaining > 0:
             take = min(remaining, loader.batch_size)
@@ -71,14 +75,22 @@ def bucket_losses(model, loader, counts: torch.Tensor, sequences: int, device, d
                     ids = bucket_of[yy]  # bucket of the TARGET token
                     loss_sum.index_add_(0, ids, ce.double())
                     targets += torch.bincount(ids, minlength=len(BUCKETS))
+                    rows = torch.arange(start, start + yy.numel(), device=device)
+                    cell = (offset + rows // loader.seq_len) * nb + ids  # sequence of each row
+                    seq_loss.index_add_(0, cell, ce.double())
+                    seq_targets += torch.bincount(cell, minlength=sequences * nb)
+            offset += take
             remaining -= take
     finally:
         loader.load_state_dict(old_state)
         model.train(was_training)
 
     loss_sum, targets = loss_sum.cpu().tolist(), targets.cpu().tolist()
+    per_sequence = {"buckets": list(BUCKETS),
+                    "loss_sum": seq_loss.reshape(sequences, nb).cpu().tolist(),
+                    "targets": seq_targets.reshape(sequences, nb).cpu().tolist()}
     total_targets = sum(targets)
-    report = {"bucket_thresholds": thresholds, "buckets": {}}
+    report = {"bucket_thresholds": thresholds, "buckets": {}, "per_sequence": per_sequence}
     for name, s, n in zip(BUCKETS, loss_sum, targets):
         report["buckets"][name] = {"targets": n, "ce": s / n if n else None, "loss_sum": s}
     report["total"] = {"targets": total_targets, "loss_sum": sum(loss_sum),
@@ -139,7 +151,7 @@ def main():
         "torch_version": torch.__version__, "device": str(device), "dtype": str(dtype),
         "token_counts": str(args.token_counts), "token_counts_sha256": sha256_file(args.token_counts),
         "thresholds": report["bucket_thresholds"],
-        "buckets": report["buckets"], "total": report["total"],
+        "buckets": report["buckets"], "total": report["total"], "per_sequence": report["per_sequence"],
         "official_ce": official, "total_minus_official": diff,
         "official_check": "asserted <= 1e-6 (fp32 cpu)" if exact else "recorded only (non-fp32/cpu numerics)",
         "sequences": SEQUENCES, "sequence_length": SEQ_LEN, "batch_size": batch_size,
