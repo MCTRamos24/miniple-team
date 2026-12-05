@@ -1,0 +1,58 @@
+{
+  "resamples": 10000,
+  "seed": 1337,
+  "sequences": 128,
+  "scope": "validation-set sampling only; not seed variability (sigma_run)",
+  "delta_definition": "CE_B - CE_A (ratio of sums over sequences)",
+  "results": {
+    "rare": {
+      "targets": 5531,
+      "delta": -0.004530444200660299,
+      "ci95": [
+        -0.02645978795463569,
+        0.016794195546284245
+      ],
+      "p_delta_lt_0": 0.6569,
+      "valid_resamples": 10000
+    },
+    "medium": {
+      "targets": 16349,
+      "delta": 0.004115454155911086,
+      "ci95": [
+        -0.00707003943529821,
+        0.015243388204664964
+      ],
+      "p_delta_lt_0": 0.2289,
+      "valid_resamples": 10000
+    },
+    "frequent": {
+      "targets": 240264,
+      "delta": -0.0009079002448048178,
+      "ci95": [
+        -0.0034605713358266386,
+        0.0016265668096629177
+      ],
+      "p_delta_lt_0": 0.7662,
+      "valid_resamples": 10000
+    },
+    "unseen": {
+      "targets": 0,
+      "delta": null,
+      "ci95": null,
+      "p_delta_lt_0": null,
+      "valid_resamples": 0
+    },
+    "total": {
+      "targets": 262144,
+      "delta": -0.0006710436679715492,
+      "ci95": [
+        -0.003033952035019782,
+        0.0017024383514996667
+      ],
+      "p_delta_lt_0": 0.7173,
+      "valid_resamples": 10000
+    }
+  },
+  "a": "runs/eval_1b/eager/bucket_ce_per_seq.json",
+  "b": "runs/eval_1b/lazy/bucket_ce_per_seq.json"
+}
