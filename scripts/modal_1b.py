@@ -5,7 +5,9 @@ Retains the 3B schedule; these are bounded diagnostic runs, not full Track A res
 from pathlib import Path
 import hashlib
 import json
+import math
 import os
+import signal
 import subprocess
 import time
 import uuid
@@ -69,12 +71,54 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
+def run_training_process(command, run):
+    """Stream one owned subprocess and close it before leaving a cancelled input."""
+    started = time.monotonic()
+    process = None
+    code = None
+    try:
+        with (run / 'train.log').open('w') as log:
+            process = subprocess.Popen(
+                command, cwd=REMOTE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, bufsize=1, start_new_session=True,
+                env={**os.environ, 'OMP_NUM_THREADS': '4', 'TORCHINDUCTOR_COMPILE_THREADS': '4'})
+            try:
+                for line in process.stdout:
+                    print(line, end='', flush=True)
+                    log.write(line)
+                    log.flush()
+                code = process.wait()
+            finally:
+                if process.poll() is None:
+                    # This group was created by this invocation; never kill unrelated jobs.
+                    try:
+                        os.killpg(process.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        process.wait(timeout=20)
+                    except subprocess.TimeoutExpired:
+                        try:
+                            os.killpg(process.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        process.wait()
+                process.stdout.close()
+        return code
+    finally:
+        elapsed = time.monotonic() - started
+        (run / 'execution.json').write_text(json.dumps({
+            'exit_code': code, 'status': 'interrupted' if code is None else 'exited',
+            'elapsed_seconds': elapsed, 'allocated_gpu_hours': elapsed / 3600}, indent=2))
+
+
 @app.function(image=image, gpu='A10', cpu=4, memory=16384,
-              volumes={'/data': volume}, timeout=28800, retries=0)
+              volumes={'/data': volume}, timeout=28800, retries=0, single_use_containers=True)
 def train_arm(mode: str, comparison_id: str):
     if mode not in ALL_MODES:
         raise ValueError('Expected eager, lazy or off')
-    volume.reload()
+    # Each input gets a fresh mount/container. Never reload while a cancelled
+    # invocation's child might still hold the training memmaps open.
     run = Path('/data/runs') / f'compare_1b_{mode}_{comparison_id}'
     run.mkdir(parents=True, exist_ok=False)
     command = build_command(mode, run)
@@ -88,21 +132,10 @@ def train_arm(mode: str, comparison_id: str):
                                                     'schedule': 'unchanged 3B schedule, bounded prefix',
                                                     'packages': packages.splitlines()}, indent=2))
     print(f'Starting {mode}: {run}\n{gpu}', flush=True)
-    started = time.monotonic()
-    with (run / 'train.log').open('w') as log:
-        process = subprocess.Popen(command, cwd=REMOTE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   text=True, bufsize=1, env={**os.environ, 'OMP_NUM_THREADS': '4',
-                                                              'TORCHINDUCTOR_COMPILE_THREADS': '4'})
-        for line in process.stdout:
-            print(line, end='', flush=True)
-            log.write(line)
-            log.flush()
-        code = process.wait()
-    elapsed = time.monotonic() - started
-    (run / 'execution.json').write_text(json.dumps({'exit_code': code,
-                                                   'elapsed_seconds': elapsed,
-                                                   'allocated_gpu_hours': elapsed / 3600}, indent=2))
-    volume.commit()
+    try:
+        code = run_training_process(command, run)
+    finally:
+        volume.commit()
     if code:
         raise RuntimeError(f'{mode} run failed with exit code {code}; logs at {run}')
     events = [json.loads(line) for line in (run / 'metrics.jsonl').read_text().splitlines()]
@@ -116,7 +149,7 @@ def train_arm(mode: str, comparison_id: str):
 
 
 @app.function(image=image, timeout=60000, cpu=0.125, memory=256,
-              volumes={'/data': volume}, retries=0)
+              volumes={'/data': volume}, retries=0, single_use_containers=True)
 def run_comparison(comparison_id: str, modes: tuple = DEFAULT_MODES):
     preflight.remote()
     paths = {mode: train_arm.remote(mode, comparison_id) for mode in modes}  # sequential, in order
@@ -141,15 +174,20 @@ def preflight():
 
 
 @app.local_entrypoint()
-def main(check_only: bool = False, modes: str = ','.join(DEFAULT_MODES)):
+def main(check_only: bool = False, modes: str = ','.join(DEFAULT_MODES), budget_usd: float = 25.0,
+         previous_attempt: str = ''):
     if check_only:
         preflight.remote()
     else:
+        if not math.isfinite(budget_usd) or budget_usd <= 0:
+            raise ValueError('--budget-usd must be finite and positive; it records the authorized allocation')
         selected = parse_modes(modes)
         comparison_id = uuid.uuid4().hex[:12]
         call = run_comparison.spawn(comparison_id, selected)
         record = {'comparison_id': comparison_id, 'function_call_id': call.object_id,
-                  'budget_usd': 25, 'per_arm_timeout_seconds': 28800, 'modes': list(selected),
+                  'budget_usd': budget_usd, 'per_arm_timeout_seconds': 28800, 'modes': list(selected),
+                  'previous_attempt': previous_attempt or None,
+                  'budget_scope': 'shared with previous attempt' if previous_attempt else 'this comparison',
                   **{mode: f'/runs/compare_1b_{mode}_{comparison_id}' for mode in selected}}
         destination = ROOT / 'analysis/modal_1b' / f'launch_{comparison_id}.json'
         destination.parent.mkdir(parents=True, exist_ok=True)

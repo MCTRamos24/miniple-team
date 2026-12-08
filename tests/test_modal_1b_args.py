@@ -1,8 +1,12 @@
 """CPU checks that the 1B Modal arms differ only in --ple-decay and parse with train.parse_args."""
 from pathlib import Path
 import importlib.util
+import io
 import json
+import signal
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -84,6 +88,47 @@ class Modal1BArgsTests(unittest.TestCase):
         for bad in ("", "off,off", "foo"):
             with self.assertRaises(ValueError, msg=bad):
                 self.m.parse_modes(bad)
+
+    def test_completed_subprocess_is_logged_without_signalling_it(self):
+        process = MagicMock(pid=321)
+        process.stdout = io.StringIO('step completed\n')
+        process.wait.return_value = 0
+        process.poll.return_value = 0
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            with patch.object(self.m.subprocess, 'Popen', return_value=process) as popen, \
+                    patch.object(self.m.os, 'killpg') as kill:
+                self.assertEqual(self.m.run_training_process(['trainer'], run), 0)
+            kill.assert_not_called()
+            self.assertTrue(popen.call_args.kwargs['start_new_session'])
+            self.assertEqual((run / 'train.log').read_text(), 'step completed\n')
+            self.assertEqual(json.loads((run / 'execution.json').read_text())['status'], 'exited')
+
+    def test_interruption_stops_only_owned_group_and_records_partial_execution(self):
+        class InterruptedOutput:
+            def __iter__(self):
+                yield 'last complete step\n'
+                raise KeyboardInterrupt()
+
+            def close(self):
+                pass
+
+        process = MagicMock(pid=321)
+        process.stdout = InterruptedOutput()
+        process.poll.return_value = None
+        process.wait.side_effect = [subprocess.TimeoutExpired('trainer', 20), -9]
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            with patch.object(self.m.subprocess, 'Popen', return_value=process), \
+                    patch.object(self.m.os, 'killpg') as kill:
+                with self.assertRaises(KeyboardInterrupt):
+                    self.m.run_training_process(['trainer'], run)
+            self.assertEqual(kill.call_args_list[0].args, (321, signal.SIGTERM))
+            self.assertEqual(kill.call_args_list[1].args, (321, signal.SIGKILL))
+            execution = json.loads((run / 'execution.json').read_text())
+            self.assertIsNone(execution['exit_code'])
+            self.assertEqual(execution['status'], 'interrupted')
+            self.assertIn('last complete step', (run / 'train.log').read_text())
 
 
 if __name__ == "__main__":

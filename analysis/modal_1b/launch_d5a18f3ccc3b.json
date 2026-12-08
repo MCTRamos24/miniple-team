@@ -1,0 +1,10 @@
+{
+  "comparison_id": "d5a18f3ccc3b",
+  "function_call_id": "fc-01M9AJ3H5J1SPX8GWFWP23MEDQ",
+  "budget_usd": 18.0,
+  "per_arm_timeout_seconds": 28800,
+  "modes": [
+    "off"
+  ],
+  "off": "/runs/compare_1b_off_d5a18f3ccc3b"
+}

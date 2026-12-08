@@ -1,0 +1,12 @@
+{
+  "comparison_id": "eca45289b2cf",
+  "function_call_id": "fc-01M9B1N59V72YEP0G6F2H8BA65",
+  "budget_usd": 18.0,
+  "per_arm_timeout_seconds": 28800,
+  "modes": [
+    "off"
+  ],
+  "previous_attempt": "d5a18f3ccc3b",
+  "budget_scope": "shared with previous attempt",
+  "off": "/runs/compare_1b_off_eca45289b2cf"
+}

@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-08",
+  "starter": "PASS",
+  "frozen_references": "PASS",
+  "cpu_tests": {
+    "command": "PYTHONPATH=\"$PWD/.venv/lib/python3.13/site-packages\" python3 -m unittest discover -s tests -v",
+    "tests": 126,
+    "result": "PASS",
+    "note": "Four tests of the discarded alternative plotting implementation removed; subprocess cleanup tests retained."
+  },
+  "figure_tests": "M3 commit 814d3c5 script generated all four figures from analysis inputs in a temporary directory. Published M3 PNGs kept byte-for-byte; alternative plot code and duplicate metric files removed.",
+  "demo": "Real eager checkpoint, CPU fp32, frozen tokenizer and checkpoint SHA256 verified; 16-token greedy continuation succeeded",
+  "protected_files": "No baselines modifications; checkpoints and .venv remain ignored",
+  "training": "Fresh off recovery completed 6103 updates / 999915520 targets. Interrupted first attempt remains separate. Only off was submitted; no new seed or RTX 3090 run.",
+  "known_incomplete": [
+    "Independent saved-off checkpoint CE, bucket/P2 diagnostics, paired comparisons and benchmarks pending",
+    "RTX 3090 allocation and subsequent seed replication pending",
+    "Speaking roles, team review and final report approval pending"
+  ],
+  "recovery": "First off attempt interrupted by Modal preemption; evidence preserved. Fresh recovery eca45289b2cf completed within the shared authorization; actual cumulative billing not verified. Owned-child cancellation cleanup tested. Trainer sources unchanged.",
+  "prior_cpu_tests_before_m3_selection": {
+    "command": "PYTHONPATH=\"$PWD/.venv/lib/python3.13/site-packages\" python3 -m unittest discover -s tests -v",
+    "tests": 130,
+    "result": "PASS"
+  },
+  "prior_figure_check_before_m3_selection": "All four figures regenerated with output in a temporary directory, using analysis inputs only; fig2 and fig3 inspected visually",
+  "m3_selection_manifest": "analysis/modal_1b/m3_common_selection.json"
+}

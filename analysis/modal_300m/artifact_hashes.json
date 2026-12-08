@@ -1,0 +1,10 @@
+{
+  "compare_300m_off_bd35a89eff6f_execution.json": "0e644b714df0a731fc91fe6afd1e490a0f3fc376d96487c9b1972472f891f25b",
+  "compare_300m_off_1ada60eee743_metrics.jsonl": "e466a1945fb90188172e01664f64c5bc9d3af4fe6834d97b5846c647d60ed047",
+  "compare_300m_off_bd35a89eff6f_metrics.jsonl": "14165a5aa970fb89373fd7a4ac00edd8a3952b305ca9c74802f6068c7146b790",
+  "compare_300m_eager_e4564975e9e6_metrics.jsonl": "f8cf50e53efbc21218ecbc0377cfcc8cc482aca415c8ca908442c3d116ef98a6",
+  "compare_300m_off_1ada60eee743_run_config.json": "8e8d23f2682097310780187f927f8f0dcb732007c13294506ba96b5944b22b4d",
+  "compare_300m_off_bd35a89eff6f_run_config.json": "ea49ef4a2eb7e1193d0798645c69eaa7656d47483b95a339b1b692b0e24f0a7c",
+  "compare_300m_eager_e4564975e9e6_run_config.json": "852ce294ce4d16b4653d256b85c515dfc0242b9c136ddeeaa7a703c28264fb1f",
+  "compare_300m_eager_e4564975e9e6_execution.json": "2da86a93bed8ca64e1063e89725861bc3853087d2d6b63af8f4448949d515023"
+}
