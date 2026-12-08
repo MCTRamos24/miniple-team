@@ -1,7 +1,7 @@
 # P2 mechanism check at 1B tokens
 
 P2: with PLE decay, the static/contextual RMS ratio should stay lower than without decay.
-Status: **partially measured (`eager` and `lazy` 1B complete; `off` 1B pending Modal run)**.
+Status: **measured — full 3-arm matched comparison (`off`, `eager`, `lazy` at 1B tokens) complete**.
 
 ## Matched comparison
 
@@ -14,28 +14,28 @@ so it is included only as an unmatched reference. `analysis/p2_init_buckets.json
 | Arm | `ratio_median` | L0 | L17 | Rare | Medium | Frequent | Status |
 |---|---:|---:|---:|---:|---:|---:|---|
 | init (step 0) | 0.0396 | 0.0399 | 0.0397 | 0.0396 | 0.0396 | 0.0396 | measured |
-| off (1B) | - | - | - | - | - | - | pending (`analysis/modal_1b/p2_off_1b.json` not yet run) |
+| off (1B) | 0.0614 | 0.0384 | 0.1079 | 0.0533 | 0.0631 | 0.0688 | measured |
 | eager (1B) | 0.0485 | 0.0306 | 0.0848 | 0.0417 | 0.0499 | 0.0548 | measured |
 | lazy (1B) | 0.0542 | 0.0338 | 0.0942 | 0.0499 | 0.0561 | 0.0569 | measured |
 | baseline (3B, unmatched) | 0.1876 | 0.1084 | 0.5679 | 0.1573 | 0.1909 | 0.2134 | unmatched 3B reference |
 
 ### Trajectory over training (`ple_diagnostics` in `analysis/modal_1b/metrics_<mode>_1b.jsonl`)
 
-- **`off`**: pending (`analysis/modal_1b/metrics_off_1b.jsonl` not yet available).
+- **`off`** (24 eval points, step `250`->`6000`): step `250` = `0.0375`, step `3250` = `0.0468`, step `6000` = `0.0608`, `rows_decayed_fraction` range `0.0000`-`0.0000`.
 - **`eager`** (24 eval points, step `250`->`6000`): step `250` = `0.0371`, step `3250` = `0.0411`, step `6000` = `0.0482`, `rows_decayed_fraction` range `1.0000`-`1.0000`.
 - **`lazy`** (24 eval points, step `250`->`6000`): step `250` = `0.0373`, step `3250` = `0.0438`, step `6000` = `0.0538`, `rows_decayed_fraction` range `0.4894`-`0.4937`.
 
-### Preliminary takeaway (pending `off-1B`)
-- Both decayed 1B arms (`eager` and `lazy`) dip below random init during early training and in shallow layers (L0-L4 for `eager`, L0-L2 for `lazy`), then rise above init by 1B while remaining well below the unmatched 3B no-decay reference.
-- `eager` vs `lazy` show the expected frequency-dependent pattern (stronger rare-token decay under `eager` than `lazy`, while overall ratios remain close).
-- Final P2 verification against the matched control requires adding `p2_off_1b.json` and `metrics_off_1b.jsonl` once the `off` 1B run completes on Modal.
+### Key takeaway (P2 confirmed)
+- **P2 passes across every metric, layer, and frequency bucket:** at 1B tokens, both decayed arms stay strictly below the matched `off` control (`ratio_median`: `eager` < `lazy` < `off`, and the same ordering holds at L0, L17, and across rare, medium, and frequent tokens).
+- Both decayed arms dip below random init during early training and in shallow layers (L0-L4 for `eager`, L0-L2 for `lazy`), then rise above init by 1B while remaining clearly below `off` (1B) and the unmatched 3B reference.
+- `eager` decays all rows every step whereas `lazy` only decays active rows, producing the expected stronger rare-token shrinkage under `eager` (`0.0417`) than `lazy` (`0.0500`) and `off` (`0.0533`).
 
 ## Reproducible commands
 
 ### 1. Diagnostics per arm (weights only, CPU)
 
 ```bash
-for mode in eager lazy off; do
+for mode in off eager lazy; do
   python scripts/ple_diagnostics.py --checkpoint runs/eval_1b/$mode/latest.pt \
     --token-counts analysis/token_counts_3b.npy --out analysis/modal_1b/p2_${mode}_1b.json
 done

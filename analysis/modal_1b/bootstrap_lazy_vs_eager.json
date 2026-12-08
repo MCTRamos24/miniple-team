@@ -53,6 +53,6 @@
       "valid_resamples": 10000
     }
   },
-  "a": "runs/eval_1b/eager/bucket_ce_per_seq.json",
-  "b": "runs/eval_1b/lazy/bucket_ce_per_seq.json"
+  "a": "analysis/modal_1b/eager_bucket_ce.json",
+  "b": "analysis/modal_1b/lazy_bucket_ce.json"
 }

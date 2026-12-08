@@ -301,7 +301,7 @@ def plot_training_curves():
 
         ax.set_xlabel("Training step")
         ax.grid(alpha=0.25)
-        ax.legend(frameon=False, loc="upper right")
+        ax.legend(frameon=False, loc="upper left")
 
     fig.tight_layout()
     out = FIG_DIR / "fig2_training_curves.png"
@@ -397,7 +397,7 @@ def plot_zeroshot():
     tasks = ["hellaswag", "piqa", "arc_easy", "arc_challenge"]
     task_labels = ["HellaSwag", "PIQA", "ARC-Easy", "ARC-Challenge", "Macro Mean"]
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.0, 4.4), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(14.2, 4.5), sharey=True)
     metrics = [
         ("acc,none", "acc_stderr,none", "Zero-Shot Accuracy (acc)"),
         ("acc_norm,none", "acc_norm_stderr,none", "Zero-Shot Normalized Accuracy (acc_norm)"),
@@ -424,7 +424,7 @@ def plot_zeroshot():
             for bar, v, se in zip(bars, vals, ses):
                 ax.text(
                     bar.get_x() + bar.get_width() / 2, v + se + 0.8,
-                    f"{v:.1f}%", ha="center", va="bottom", fontsize=7.5,
+                    f"{v:.1f}%", ha="center", va="bottom", fontsize=6.5,
                 )
 
         ax.set_title(title)
