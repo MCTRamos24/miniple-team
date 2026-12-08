@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Generate publication-ready figures for the 1B PLE weight-decay study."""
+"""Generate publication-ready figures for the 1B PLE weight-decay study.
+
+Reads strictly from committed artifacts under analysis/ and analysis/modal_1b/.
+"""
 
 from pathlib import Path
 import json
@@ -13,7 +16,6 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 ANALYSIS_DIR = ROOT / "analysis"
 MODAL_DIR = ANALYSIS_DIR / "modal_1b"
-RUNS_DIR = ROOT / "runs" / "eval_1b"
 FIG_DIR = MODAL_DIR / "figures"
 
 ARM_ORDER = ("off", "eager", "lazy")
@@ -22,6 +24,11 @@ COLORS = {
     "off": "#2E8B57",
     "eager": "#D55E00",
     "lazy": "#0072B2",
+}
+STYLES = {
+    "off": {"linestyle": "-", "linewidth": 2.0, "marker": "^", "markersize": 4.0, "zorder": 2},
+    "eager": {"linestyle": "-", "linewidth": 2.4, "marker": "o", "markersize": 4.2, "zorder": 3},
+    "lazy": {"linestyle": "--", "linewidth": 1.8, "marker": "x", "markersize": 4.5, "zorder": 4},
 }
 LABELS = {
     "init": "init (step 0)",
@@ -60,6 +67,10 @@ def load_jsonl(path: Path):
     return rows
 
 
+def metrics_path(mode: str) -> Path:
+    return MODAL_DIR / f"metrics_{mode}_1b.jsonl"
+
+
 def plot_p2_mechanism():
     init_p2 = load_json(ANALYSIS_DIR / "p2_init_buckets.json")
     arm_p2 = {m: load_json(MODAL_DIR / f"p2_{m}_1b.json") for m in ARM_ORDER}
@@ -69,18 +80,18 @@ def plot_p2_mechanism():
         print("[SKIP] fig1_p2_mechanism.png: nessun file p2_*_1b.json trovato.")
         return
 
-    fig, axes = plt.subplots(1, 3, figsize=(14.5, 4.3))
+    fig, axes = plt.subplots(1, 3, figsize=(15.0, 4.4))
 
-    # Panel A: ratio_median trajectory from metrics.jsonl
+    # Panel A: ratio_median trajectory from committed metrics_*_1b.jsonl
     ax = axes[0]
     has_traj = False
     if init_p2:
         ax.axhline(
-            init_p2["ratio_median"], color=COLORS["init"], linestyle="--",
-            linewidth=1.2, label=LABELS["init"]
+            init_p2["ratio_median"], color=COLORS["init"], linestyle=":",
+            linewidth=1.3, label=LABELS["init"]
         )
     for m in ARM_ORDER:
-        events = load_jsonl(RUNS_DIR / m / "metrics.jsonl")
+        events = load_jsonl(metrics_path(m))
         pts = [
             (e["step"], e["ratio_median"])
             for e in events
@@ -90,8 +101,13 @@ def plot_p2_mechanism():
             has_traj = True
             pts.sort(key=lambda x: x[0])
             xs, ys = zip(*pts)
-            ax.plot(xs, ys, marker="o", markersize=3, linewidth=1.8,
-                    color=COLORS[m], label=LABELS[m])
+            st = STYLES[m]
+            ax.plot(
+                xs, ys, color=COLORS[m], label=LABELS[m],
+                linestyle=st["linestyle"], linewidth=st["linewidth"],
+                marker=st["marker"], markersize=st["markersize"] - 0.8,
+                zorder=st["zorder"],
+            )
     ax.set_title("(a) PLE Static/Context Ratio Trajectory")
     ax.set_xlabel("Training step")
     ax.set_ylabel("Median ratio (static / context RMS)")
@@ -99,20 +115,29 @@ def plot_p2_mechanism():
     if has_traj:
         ax.legend(frameon=False)
     else:
-        ax.text(0.5, 0.5, "metrics.jsonl non trovato in runs/eval_1b/",
-                ha="center", va="center", transform=ax.transAxes, color="#666")
+        ax.text(
+            0.5, 0.5, "metrics_*_1b.jsonl non trovato in analysis/modal_1b/",
+            ha="center", va="center", transform=ax.transAxes, color="#666"
+        )
 
     # Panel B: Layer-wise ratio_median (L0..L17)
     ax = axes[1]
     if init_p2 and "ratio_median_by_layer" in init_p2:
         layers = np.arange(len(init_p2["ratio_median_by_layer"]))
-        ax.plot(layers, init_p2["ratio_median_by_layer"], color=COLORS["init"],
-                linestyle="--", linewidth=1.2, label=LABELS["init"])
+        ax.plot(
+            layers, init_p2["ratio_median_by_layer"], color=COLORS["init"],
+            linestyle=":", linewidth=1.3, label=LABELS["init"]
+        )
     for m, data in arm_p2.items():
         vals = data["ratio_median_by_layer"]
         layers = np.arange(len(vals))
-        ax.plot(layers, vals, marker="o", markersize=3.5, linewidth=1.8,
-                color=COLORS[m], label=LABELS[m])
+        st = STYLES[m]
+        ax.plot(
+            layers, vals, color=COLORS[m], label=LABELS[m],
+            linestyle=st["linestyle"], linewidth=st["linewidth"],
+            marker=st["marker"], markersize=st["markersize"],
+            zorder=st["zorder"],
+        )
     ax.set_title("(b) Final 1B Ratio by Layer (L0–L17)")
     ax.set_xlabel("Transformer layer")
     ax.set_ylabel("Median ratio")
@@ -141,18 +166,20 @@ def plot_p2_mechanism():
     for i, (name, data) in enumerate(series):
         vals = [data[key_map[b]] for b in buckets]
         offset = (i - (len(series) - 1) / 2) * width
-        bars = ax.bar(x + offset, vals, width=width * 0.92,
-                      color=COLORS[name], label=LABELS[name], alpha=0.9)
+        bars = ax.bar(
+            x + offset, vals, width=width * 0.92,
+            color=COLORS[name], label=LABELS[name], alpha=0.9
+        )
         for bar, v in zip(bars, vals):
-            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.001,
-                    f"{v:.3f}", ha="center", va="bottom", fontsize=7, rotation=90)
+            ax.text(
+                bar.get_x() + bar.get_width() / 2, v + 0.001,
+                f"{v:.3f}", ha="center", va="bottom", fontsize=7, rotation=90
+            )
     ax.set_title("(c) Final 1B Ratio by Token Frequency")
     ax.set_xticks(x)
     ax.set_xticklabels(["Rare", "Medium", "Frequent", "Overall"])
     ax.set_ylabel("Median ratio")
-    ax.set_ylim(0, max(
-        d[key_map[b]] for _, d in series for b in buckets
-    ) * 1.25)
+    ax.set_ylim(0, max(d[key_map[b]] for _, d in series for b in buckets) * 1.28)
     ax.grid(axis="y", alpha=0.25)
     ax.legend(frameon=False, loc="upper left")
 
@@ -169,7 +196,7 @@ def plot_training_curves():
     seen_events = set()
 
     for m in ARM_ORDER:
-        events = load_jsonl(RUNS_DIR / m / "metrics.jsonl")
+        events = load_jsonl(metrics_path(m))
         if not events:
             continue
         t_pts, v_pts = [], []
@@ -196,8 +223,9 @@ def plot_training_curves():
         print(f"[SKIP] fig2_training_curves.png: nessun dato di loss trovato (eventi visti: {sorted(seen_events)}).")
         return
 
-    n_panels = int(bool(train_curves)) + int(bool(val_curves))
-    fig, axes = plt.subplots(1, n_panels, figsize=(6.5 * n_panels, 4.2))
+    has_diff = len(val_curves) >= 2
+    n_panels = int(bool(train_curves)) + int(bool(val_curves)) + int(has_diff)
+    fig, axes = plt.subplots(1, n_panels, figsize=(5.3 * n_panels, 4.2))
     if n_panels == 1:
         axes = [axes]
 
@@ -207,8 +235,14 @@ def plot_training_curves():
         idx += 1
         for m, pts in train_curves.items():
             xs, ys = zip(*pts)
-            ax.plot(xs, ys, linewidth=1.2, alpha=0.85, color=COLORS[m], label=LABELS[m])
-        ax.set_title("Training Loss (1B Runs)")
+            st = STYLES[m]
+            ax.plot(
+                xs, ys, color=COLORS[m], label=LABELS[m],
+                linestyle=st["linestyle"],
+                linewidth=1.7 if m == "eager" else 1.25,
+                alpha=0.9, zorder=st["zorder"],
+            )
+        ax.set_title("(a) Training Loss (1B Runs)")
         ax.set_xlabel("Training step")
         ax.set_ylabel("Cross-Entropy (nat)")
         ax.grid(alpha=0.25)
@@ -216,15 +250,58 @@ def plot_training_curves():
 
     if val_curves:
         ax = axes[idx]
+        idx += 1
         for m, pts in val_curves.items():
             xs, ys = zip(*pts)
-            ax.plot(xs, ys, marker="o", markersize=3.5, linewidth=1.8,
-                    color=COLORS[m], label=LABELS[m])
-        ax.set_title("Validation Loss Trajectory (1B Runs)")
+            st = STYLES[m]
+            ax.plot(
+                xs, ys, color=COLORS[m], label=LABELS[m],
+                linestyle=st["linestyle"], linewidth=st["linewidth"],
+                marker=st["marker"], markersize=st["markersize"],
+                alpha=0.95, zorder=st["zorder"],
+            )
+        ax.set_title("(b) Validation Loss Trajectory")
         ax.set_xlabel("Training step")
         ax.set_ylabel("Validation Cross-Entropy (nat)")
         ax.grid(alpha=0.25)
         ax.legend(frameon=False)
+
+    if has_diff:
+        ax = axes[idx]
+        ax.axhspan(-0.005, 0.005, color="#E0E0E0", alpha=0.55, label="±0.005 practical band")
+        ax.axhline(0.0, color="#333333", linestyle="--", linewidth=1.1)
+
+        if "off" in val_curves:
+            ref = dict(val_curves["off"])
+            for m in ("eager", "lazy"):
+                if m not in val_curves:
+                    continue
+                cur = dict(val_curves[m])
+                steps = sorted(set(ref) & set(cur))
+                diffs = [cur[s] - ref[s] for s in steps]
+                st = STYLES[m]
+                ax.plot(
+                    steps, diffs, color=COLORS[m], label=f"{m} − off",
+                    linestyle=st["linestyle"], linewidth=1.8,
+                    marker=st["marker"], markersize=4.0, zorder=st["zorder"],
+                )
+            ax.set_title("(c) Validation Loss Difference vs off")
+            ax.set_ylabel("Δ Validation CE (nat; negative = better)")
+        else:
+            ref = dict(val_curves["eager"])
+            cur = dict(val_curves["lazy"])
+            steps = sorted(set(ref) & set(cur))
+            diffs = [cur[s] - ref[s] for s in steps]
+            ax.plot(
+                steps, diffs, color=COLORS["lazy"], label="lazy − eager",
+                linestyle="-", linewidth=1.8, marker="o", markersize=4.0, zorder=4,
+            )
+            ax.set_title("(c) Validation Loss Difference (lazy − eager)")
+            ax.set_ylabel("Δ Validation CE (nat; negative = lazy better)")
+
+        ax.set_xlabel("Training step")
+        ax.grid(alpha=0.25)
+        ax.legend(frameon=False, loc="upper right")
 
     fig.tight_layout()
     out = FIG_DIR / "fig2_training_curves.png"
@@ -242,10 +319,11 @@ def plot_bootstrap_deltas():
     buckets = ["rare", "medium", "frequent", "total"]
     bucket_labels = ["Rare\n(5,531)", "Medium\n(16,349)", "Frequent\n(240,264)", "Total\n(262,144)"]
 
-    fig, axes = plt.subplots(1, len(files), figsize=(6.2 * len(files), 4.2), sharey=True)
+    fig, axes = plt.subplots(1, len(files), figsize=(6.8 * len(files), 4.6), sharey=True)
     if len(files) == 1:
         axes = [axes]
 
+    legend_handles = None
     for ax, fpath in zip(axes, files):
         data = load_json(fpath)
         res = data["results"]
@@ -262,18 +340,20 @@ def plot_bootstrap_deltas():
             hi_err.append(hi - d)
             probs.append(r["p_delta_lt_0"])
 
-        ax.axvspan(-0.005, 0.005, color="#E0E0E0", alpha=0.55, label="±0.005 practical band")
-        ax.axvline(0.0, color="#333333", linestyle="--", linewidth=1.2)
-        ax.errorbar(
+        h_band = ax.axvspan(-0.005, 0.005, color="#E0E0E0", alpha=0.6, label="±0.005 nat practical band")
+        h_zero = ax.axvline(0.0, color="#333333", linestyle="--", linewidth=1.2, label="No difference (Δ = 0)")
+        h_ci = ax.errorbar(
             deltas, y_pos, xerr=[lo_err, hi_err],
             fmt="o", color="#0072B2", ecolor="#0072B2",
-            elinewidth=2.0, capsize=4, markersize=6,
+            elinewidth=2.0, capsize=4, markersize=6, label="Point estimate & 95% CI",
         )
+        if legend_handles is None:
+            legend_handles = [h_ci, h_zero, h_band]
 
         x_min = min(d - e for d, e in zip(deltas, lo_err))
         x_max = max(d + e for d, e in zip(deltas, hi_err))
         span = max(x_max - x_min, 0.015)
-        ax.set_xlim(x_min - 0.12 * span, x_max + 0.42 * span)
+        ax.set_xlim(x_min - 0.12 * span, x_max + 0.56 * span)
 
         for y, d, hi_e, p in zip(y_pos, deltas, hi_err, probs):
             ax.text(
@@ -288,8 +368,14 @@ def plot_bootstrap_deltas():
         ax.set_xlabel("Δ Cross-Entropy (nat; negative = first model better)")
         ax.set_title(f"Paired Bootstrap (95% CI): {title}")
         ax.grid(axis="x", alpha=0.25)
-        ax.legend(frameon=False, loc="lower right")
 
+    fig.legend(
+        handles=legend_handles,
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.02),
+        ncol=3,
+        frameon=False,
+    )
     fig.tight_layout()
     out = FIG_DIR / "fig3_bootstrap_deltas.png"
     fig.savefig(out, bbox_inches="tight")
