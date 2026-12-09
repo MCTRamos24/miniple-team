@@ -1,0 +1,16 @@
+{
+  "source_commit": "814d3c561ccee96c75306a72776f043995a10843",
+  "branch": "origin/m3-fix-artifacts-plots",
+  "selection": "Common files inherited unchanged from M3 commit; our follow-up is layered on the same PR branch without rewriting M3 history or merging main.",
+  "files": {
+    "scripts/generate_plots.py": "af317ff52597e7db7ae1d4ec21dd34aecd1e7215ce9753055952563c2272b663",
+    "analysis/modal_1b/MECHANISM_CHECK.md": "c77a45585f1c04e4dcb507ae4b8c6e825a1053876d533d1ece55f5de5a6cf56d",
+    "analysis/modal_1b/p2_lazy_1b.json": "4b867eef7b3a9551c719a14ff7dc7c1da56e78dcd6d7d512e317ee0a1fd10c16",
+    "analysis/modal_1b/metrics_eager_1b.jsonl": "515d6467b2271dae62febe7d206b5fed33fdabdda41a4287d8e4917ff5787faa",
+    "analysis/modal_1b/metrics_lazy_1b.jsonl": "fea323b41fad263e10984f7c9010478096459b36854c60b9874a9540d8c6ffdf",
+    "analysis/modal_1b/figures/fig1_p2_mechanism.png": "82ac531b5683bae7bbcd18eb490028c6f228f69a12b917a7b0054e1c3f5c0bc8",
+    "analysis/modal_1b/figures/fig2_training_curves.png": "942ac52769d2aa52407c2ee6d7cf7c42e5bbc962cc32afde688c87a18622e851",
+    "analysis/modal_1b/figures/fig3_bootstrap_deltas.png": "fc64067c5fe308c8ea8772cbbfe0dfdb4251ea6158f4b6d1ad52dac069b947ae",
+    "analysis/modal_1b/figures/fig4_zeroshot_benchmarks.png": "1363ad20d19c8ecedf0598634378685181e54fc83741502c8eee1867fd92adc3"
+  }
+}

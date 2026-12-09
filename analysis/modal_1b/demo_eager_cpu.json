@@ -1,0 +1,32 @@
+{
+  "checkpoint": "runs/eval_1b/eager/latest.pt",
+  "checkpoint_sha256": "c118235649c6c2e4b4aa68d8bf8894905b5ec8e0cd56cebffbd82a8a3b0a7731",
+  "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+  "completed_steps": 6103,
+  "torch_version": "2.15.0",
+  "device": "cpu",
+  "dtype": "fp32",
+  "decoding": "greedy, no KV cache, no compilation",
+  "prompt": "The purpose of this experiment is to",
+  "continuation": " determine the effect of the presence of the enzyme tyrosine kinase (Tyr",
+  "generated_token_ids": [
+    2650,
+    262,
+    888,
+    285,
+    262,
+    3807,
+    285,
+    262,
+    8159,
+    754,
+    3378,
+    451,
+    28534,
+    412,
+    84,
+    23670
+  ],
+  "generation_seconds": 0.5553857921622694,
+  "purpose": "Functional oral-demo smoke check; not a benchmark or instruction-following score"
+}

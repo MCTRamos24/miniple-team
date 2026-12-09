@@ -1,0 +1,20 @@
+{
+  "metrics_eager_1b.jsonl": {
+    "sha256": "515d6467b2271dae62febe7d206b5fed33fdabdda41a4287d8e4917ff5787faa",
+    "source": "miniple-data:/runs/compare_1b_eager_a0b90dc5830a/metrics.jsonl",
+    "last_step": 6103,
+    "last_tokens": 999915520
+  },
+  "metrics_lazy_1b.jsonl": {
+    "sha256": "fea323b41fad263e10984f7c9010478096459b36854c60b9874a9540d8c6ffdf",
+    "source": "miniple-data:/runs/compare_1b_lazy_a0b90dc5830a/metrics.jsonl",
+    "last_step": 6103,
+    "last_tokens": 999915520
+  },
+  "p2_lazy_1b.json": {
+    "sha256": "4b867eef7b3a9551c719a14ff7dc7c1da56e78dcd6d7d512e317ee0a1fd10c16",
+    "source_commit": "814d3c561ccee96c75306a72776f043995a10843",
+    "source_path": "analysis/modal_1b/p2_lazy_1b.json",
+    "provenance": "Original M3 artifact retained verbatim; environment documented in the M3 run ledger (2026-12-05). Our separate CPU rerun was discarded."
+  }
+}

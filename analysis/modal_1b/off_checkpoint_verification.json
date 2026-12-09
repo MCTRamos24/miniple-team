@@ -1,0 +1,14 @@
+{
+  "path": "runs/eval_1b/off/latest.pt",
+  "bytes": 1407269387,
+  "sha256": "5c3e6c598b43616628261886a3572beca67e18ff4f33a4791ee5c487f014e48b",
+  "sha256_verified": true,
+  "completed_steps": 6103,
+  "mode": "off",
+  "seed": 1337,
+  "parameters": 146496016,
+  "strict_state_dict_check": "PASS",
+  "data_fingerprint_check": "PASS",
+  "training_tokens": 999915520,
+  "new_gpu_compute": false
+}
