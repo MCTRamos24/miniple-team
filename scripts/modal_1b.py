@@ -9,6 +9,7 @@ import math
 import os
 import signal
 import subprocess
+import threading
 import time
 import uuid
 
@@ -41,10 +42,14 @@ ALL_MODES = ('eager', 'lazy', 'off')   # 'off' is the decay-off control arm
 DEFAULT_MODES = ('eager', 'lazy')      # default launch behaviour is unchanged
 
 
-def build_command(mode: str, run) -> list:
+def build_command(mode: str, run, *, stop_steps: int = STOP_STEPS, ple_weight_decay: float = 0.1) -> list:
     """train.py argv for one arm. The arms differ ONLY in the --ple-decay value."""
     if mode not in ALL_MODES:
         raise ValueError('Expected eager, lazy or off')
+    if not isinstance(stop_steps, int) or not 0 < stop_steps < 18310:
+        raise ValueError('stop_steps must be a positive update before the full 3B endpoint')
+    if not math.isfinite(ple_weight_decay) or ple_weight_decay < 0:
+        raise ValueError('PLE weight decay must be finite and nonnegative')
     return [
         'python', '-u', 'train.py', '--data-dir', '/data/ultrafineweb_3b', '--out-dir', str(run),
         '--stage1-tokens', '2100000000', '--decay-tokens', '900000000', '--mix-start-tokens', '1500000000',
@@ -53,7 +58,7 @@ def build_command(mode: str, run) -> list:
         '--dtype', 'bf16', '--sampled-softmax', 'pr360', '--full-softmax-at-decay', '--compile',
         '--compile-mode', 'max-autotune-no-cudagraphs', '--log-interval', '10', '--eval-interval', '250',
         '--eval-sequences', '128', '--save-interval', '250', '--seed', '1337', '--ple-decay', mode,
-        '--ple-weight-decay', '0.1', '--stop-after-steps', str(STOP_STEPS),
+        '--ple-weight-decay', str(ple_weight_decay), '--stop-after-steps', str(stop_steps),
     ]
 
 
@@ -71,11 +76,38 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
-def run_training_process(command, run):
+def run_training_process(command, run, *, timeout_seconds=None):
     """Stream one owned subprocess and close it before leaving a cancelled input."""
     started = time.monotonic()
     process = None
     code = None
+    expired = threading.Event()
+    shutdown_lock = threading.Lock()
+    watchdog = None
+
+    def stop_owned_process():
+        with shutdown_lock:
+            if process is not None and process.poll() is None:
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                try:
+                    process.wait(timeout=20)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    process.wait()
+
+    def expire():
+        if process.poll() is None:
+            expired.set()
+            stop_owned_process()
+
+    if timeout_seconds is not None and timeout_seconds <= 0:
+        raise ValueError('No authorized process time remains')
     try:
         with (run / 'train.log').open('w') as log:
             process = subprocess.Popen(
@@ -83,32 +115,29 @@ def run_training_process(command, run):
                 text=True, bufsize=1, start_new_session=True,
                 env={**os.environ, 'OMP_NUM_THREADS': '4', 'TORCHINDUCTOR_COMPILE_THREADS': '4'})
             try:
+                if timeout_seconds is not None:
+                    watchdog = threading.Timer(timeout_seconds, expire)
+                    watchdog.daemon = True
+                    watchdog.start()
                 for line in process.stdout:
                     print(line, end='', flush=True)
                     log.write(line)
                     log.flush()
                 code = process.wait()
             finally:
-                if process.poll() is None:
-                    # This group was created by this invocation; never kill unrelated jobs.
-                    try:
-                        os.killpg(process.pid, signal.SIGTERM)
-                    except ProcessLookupError:
-                        pass
-                    try:
-                        process.wait(timeout=20)
-                    except subprocess.TimeoutExpired:
-                        try:
-                            os.killpg(process.pid, signal.SIGKILL)
-                        except ProcessLookupError:
-                            pass
-                        process.wait()
+                if watchdog is not None:
+                    watchdog.cancel()
+                # This group belongs to this input; never kill unrelated jobs.
+                stop_owned_process()
                 process.stdout.close()
+        if expired.is_set():
+            raise TimeoutError('Training stopped at the authorized process time limit')
         return code
     finally:
         elapsed = time.monotonic() - started
         (run / 'execution.json').write_text(json.dumps({
-            'exit_code': code, 'status': 'interrupted' if code is None else 'exited',
+            'exit_code': code,
+            'status': 'budget_timeout' if expired.is_set() else 'interrupted' if code is None else 'exited',
             'elapsed_seconds': elapsed, 'allocated_gpu_hours': elapsed / 3600}, indent=2))
 
 
@@ -162,6 +191,11 @@ def run_comparison(comparison_id: str, modes: tuple = DEFAULT_MODES):
 
 @app.function(image=image, volumes={'/data': volume}, timeout=1800, cpu=2, memory=4096)
 def preflight():
+    verify_prepared_data()
+
+
+def verify_prepared_data():
+    """Shared CPU-only reference and canonical-stream checks; never allocates CUDA."""
     commands = [
         ['python', 'scripts/verify_artifacts.py', '--checkpoints', 'none'],
         ['python', 'train.py', '--data-dir', '/data/ultrafineweb_3b', '--validate-data-only'],

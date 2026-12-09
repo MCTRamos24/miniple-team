@@ -130,6 +130,18 @@ class Modal1BArgsTests(unittest.TestCase):
             self.assertEqual(execution['status'], 'interrupted')
             self.assertIn('last complete step', (run / 'train.log').read_text())
 
+    def test_process_budget_stops_real_child_and_records_timeout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            with patch.object(self.m, 'REMOTE', run):
+                with self.assertRaises(TimeoutError):
+                    self.m.run_training_process(
+                        [sys.executable, '-u', '-c', 'import time; time.sleep(30)'],
+                        run, timeout_seconds=.1)
+            execution = json.loads((run / 'execution.json').read_text())
+            self.assertEqual(execution['status'], 'budget_timeout')
+            self.assertNotEqual(execution['exit_code'], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

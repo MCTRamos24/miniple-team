@@ -1,0 +1,19 @@
+{
+  "status": "completed",
+  "budget_usd": 11.0,
+  "reserve_usd": 0.6,
+  "deadline_unix": 1796786890.51476,
+  "price_basis": {
+    "gpu_a10_per_second": 0.000275,
+    "cpu_core_per_second": 1.31e-05,
+    "ram_gib_per_second": 2.22e-06,
+    "source": "https://modal.com/pricing",
+    "checked_date": "2026-12-08"
+  },
+  "resource_usd_per_second": 0.0003651125,
+  "completed_arms": {
+    "off": "/data/runs/compare_600m_wd005_off_f1e8e4a4747c",
+    "eager": "/data/runs/compare_600m_wd005_eager_f1e8e4a4747c",
+    "lazy": "/data/runs/compare_600m_wd005_lazy_f1e8e4a4747c"
+  }
+}

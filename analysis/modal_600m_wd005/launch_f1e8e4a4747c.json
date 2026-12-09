@@ -1,0 +1,21 @@
+{
+  "campaign_id": "f1e8e4a4747c",
+  "function_call_id": "fc-01M9BJB1DS49HXD085T1W5Q1T6",
+  "budget_usd": 11.0,
+  "reserve_usd": 0.6,
+  "max_campaign_seconds": 28484,
+  "deadline_unix": 1796786890.51476,
+  "modes": [
+    "off",
+    "eager",
+    "lazy"
+  ],
+  "seed": 1337,
+  "tokens_per_arm": 599982080,
+  "ple_weight_decay": 0.05,
+  "paths": {
+    "off": "/runs/compare_600m_wd005_off_f1e8e4a4747c",
+    "eager": "/runs/compare_600m_wd005_eager_f1e8e4a4747c",
+    "lazy": "/runs/compare_600m_wd005_lazy_f1e8e4a4747c"
+  }
+}

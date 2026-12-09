@@ -1,0 +1,17 @@
+{
+  "metric": "Trainer BF16 full-vocabulary diagnostic CE at 3662 updates",
+  "training_tokens_per_arm": 599982080,
+  "seed": 1337,
+  "ce": {
+    "off": 3.4299050718545914,
+    "eager": 3.430774688720703,
+    "lazy": 3.4275905713438988
+  },
+  "delta_vs_off": {
+    "off": 0.0,
+    "eager": 0.0008696168661117554,
+    "lazy": -0.0023145005106925964
+  },
+  "scope": "Single-seed public development measurement; independent evaluation and paired uncertainty pending",
+  "historical_comparison_caution": "At scheduled step 3500 the new off control also differs by approximately -0.005023 CE from the prior off run despite no active PLE decay in either; cross-campaign differences cannot be attributed solely to lambda."
+}

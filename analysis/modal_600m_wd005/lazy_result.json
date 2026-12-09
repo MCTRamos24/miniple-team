@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "status": "completed_training_independent_evaluation_pending",
+  "track": "A (bounded 600M dose pilot)",
+  "run_name": "compare_600m_wd005_lazy_f1e8e4a4747c",
+  "hypothesis": "Halving PLE-only decay may reduce capacity loss; compare off/eager/lazy at a common endpoint. A null result or worse CE falsifies a useful quality gain at this budget.",
+  "code_revision_or_patch": {
+    "base_revision": "aff7f2b12cd3879bb3fc4c8eca0f52fddda6d44e",
+    "working_tree_dirty": true,
+    "launcher_sha256": {
+      "scripts/modal_1b.py": "95466468453eb3352843437a56e53ae290741c3208ace98e4d4481137c51cb31",
+      "scripts/modal_600m.py": "de5ef6ac783d4e8b24cfa52292045a0645a7ae1c5eae03f49c76dc7744da0d8a"
+    },
+    "patch": "source_patch.diff"
+  },
+  "command": "modal run --detach scripts/modal_600m.py --budget-usd 11",
+  "seed": 1337,
+  "starting_condition": "random initialization",
+  "base_checkpoint_sha256": null,
+  "inherited_training_tokens": 0,
+  "parameters": {
+    "unique_total_during_training": 146496016,
+    "trainable": 146496016,
+    "active_per_token": null,
+    "auxiliary": null,
+    "deployed": null
+  },
+  "data": {
+    "manifest": "baselines/3b/data.sha256",
+    "tokenizer_sha256": null,
+    "validation_sha256": null,
+    "sources_and_revisions": [],
+    "mixture_by_token_count": null,
+    "nonpadding_token_exposures": 599982080,
+    "replayed_tokens": 0,
+    "auxiliary_prediction_events": null,
+    "sft_unmasked_response_tokens": null
+  },
+  "training": {
+    "effective_batch_tokens": 163840,
+    "context_length": 2048,
+    "optimizer_and_schedule": "Original 3B schedule, stop after 3662; PLE mode lazy, coefficient 0.05 (ignored in off); all other decay settings unchanged",
+    "precision": "bf16",
+    "eval_grid_tokens": 40960000,
+    "all_attempts_gpu_hours": 2.4333166911313886
+  },
+  "evaluation": {
+    "final_ce": 3.4275905713438988,
+    "target_ce": 3.0082439556717873,
+    "target_reached": false,
+    "preceding_evaluation": null,
+    "qualifying_evaluation": null,
+    "actual_evaluation_token_positions": [],
+    "checkpoint_sha256": "a88424d0524742ec5375230a4be1aee6eb348c948c2f13c8179bb05c9ba972f2",
+    "benchmark_outputs": [],
+    "task_specific_outputs": [],
+    "test_set_status": "Public development validation; no independent saved-checkpoint CE/buckets/benchmarks yet"
+  },
+  "timing": {
+    "definition": "Successful training subprocess start through exit; allocation/startup and invoice not measured",
+    "process_to_target_seconds": null,
+    "training_start_to_target_seconds": null,
+    "compile_cache_policy": null,
+    "segments_and_interruptions": [
+      {
+        "seconds": 8759.940088072999,
+        "interrupted": false
+      }
+    ],
+    "preprocessing_seconds": null,
+    "peak_allocated_gib": null,
+    "peak_reserved_gib": null
+  },
+  "environment": {
+    "gpu_model_and_uuid": null,
+    "gpu_power_clock_policy": null,
+    "driver_cuda_pytorch": null,
+    "package_versions_file": null,
+    "cpu_ram_storage": null,
+    "compile_and_thread_settings": null
+  },
+  "correctness_checks": [
+    "132 CPU tests passed",
+    "Original 1B defaults and recorded commands remain unchanged",
+    "New command differs only in PLE coefficient and bounded stop",
+    "Shared budget window and real child-process deadline tested",
+    "Remote CPU preflight verified every canonical training-stream, tokenizer and validation SHA256 before GPU access",
+    "Exactly one scratch start; no resume; endpoint 3662 / 599982080 verified from raw metrics",
+    "Process exit_code=0; shared budget watchdog did not stop this arm",
+    "Actual source hashes match original 1B training sources; original global decay unchanged"
+  ],
+  "limitations": [
+    "One seed per arm; bounded prefix before LR cooldown; A10 hardware departure from RTX 3090",
+    "Historical coefficient-0.1 comparison only at common scheduled token endpoints; no 600M coefficient-0.1 checkpoint is available",
+    "Budget is shared by all three arms; preemption or budget timeout can leave the campaign incomplete; no automatic recovery allocation",
+    "Final CE is the trainer diagnostic, not yet independent checkpoint evaluation",
+    "Checkpoint SHA256 recorded remotely; weights not downloaded or rehashed locally",
+    "Operating price estimate is not a verified billing statement"
+  ],
+  "planned_tokens": 599982080,
+  "authorized_campaign_budget_usd": 11,
+  "launch_receipt": "launch_f1e8e4a4747c.json",
+  "shared_deadline_europe_rome": "2026-12-09T04:28:10.514760+01:00",
+  "actual_training_source_sha256": {
+    "model.py": "e2218ba9eabc72a205e007814bde4f3d638874196e9d171b8078e87755e5f75c",
+    "attention_sinks.py": "53fbc80c7a58d4a5777211abd736ed64be8ab0826abe17e93db44fa440c9d95d",
+    "validation_reference.py": "6c432ed5eac2800d936dc21627bdc4c10009aa7a72dd2bd65ca9279bb7183b54",
+    "train.py": "c633ace82d68c50090eca0528fa8eaabf4a1d18aaedb444576eb3ba1581c869e",
+    "ple_decay.py": "d996273d0ec2384434b74f569aedd21c4900dac8863b2a2bb6694c14d0b46586",
+    "muon.py": "1e97ad21b7f2473c1d753e683c027f2f452baf9820fb54d7681c643bf16e57d8",
+    "data_progress.py": "a6a8c97e015ae201f855cf07f5bb34f51718490059818b006680102e6acccda4",
+    "sampled_softmax.py": "9035028cd44ac39a2a94bcbec9f278f4c354b4725d4271033d250c3c086cb11e"
+  },
+  "actual_launcher_sha256": {
+    "modal_1b.py": "95466468453eb3352843437a56e53ae290741c3208ace98e4d4481137c51cb31",
+    "modal_600m.py": "de5ef6ac783d4e8b24cfa52292045a0645a7ae1c5eae03f49c76dc7744da0d8a"
+  }
+}

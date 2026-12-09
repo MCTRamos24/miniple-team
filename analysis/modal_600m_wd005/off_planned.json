@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "status": "planned_not_launched",
+  "track": "A (bounded 600M dose pilot)",
+  "run_name": "compare_600m_wd005_off",
+  "hypothesis": "Halving PLE-only decay may reduce capacity loss; compare off/eager/lazy at a common endpoint. A null result or worse CE falsifies a useful quality gain at this budget.",
+  "code_revision_or_patch": {
+    "base_revision": "aff7f2b12cd3879bb3fc4c8eca0f52fddda6d44e",
+    "working_tree_dirty": true,
+    "launcher_sha256": {
+      "scripts/modal_1b.py": "95466468453eb3352843437a56e53ae290741c3208ace98e4d4481137c51cb31",
+      "scripts/modal_600m.py": "de5ef6ac783d4e8b24cfa52292045a0645a7ae1c5eae03f49c76dc7744da0d8a"
+    },
+    "patch": "source_patch.diff"
+  },
+  "command": "modal run --detach scripts/modal_600m.py --budget-usd 11",
+  "seed": 1337,
+  "starting_condition": "random initialization",
+  "base_checkpoint_sha256": null,
+  "inherited_training_tokens": 0,
+  "parameters": {
+    "unique_total_during_training": 146496016,
+    "trainable": 146496016,
+    "active_per_token": null,
+    "auxiliary": null,
+    "deployed": null
+  },
+  "data": {
+    "manifest": null,
+    "tokenizer_sha256": null,
+    "validation_sha256": null,
+    "sources_and_revisions": [],
+    "mixture_by_token_count": null,
+    "nonpadding_token_exposures": null,
+    "replayed_tokens": null,
+    "auxiliary_prediction_events": null,
+    "sft_unmasked_response_tokens": null
+  },
+  "training": {
+    "effective_batch_tokens": 163840,
+    "context_length": 2048,
+    "optimizer_and_schedule": "Original 3B schedule, stop after 3662; PLE mode off, coefficient 0.05 (ignored in off); all other decay settings unchanged",
+    "precision": "bf16",
+    "eval_grid_tokens": 40960000,
+    "all_attempts_gpu_hours": null
+  },
+  "evaluation": {
+    "final_ce": null,
+    "target_ce": 3.0082439556717873,
+    "target_reached": null,
+    "preceding_evaluation": null,
+    "qualifying_evaluation": null,
+    "actual_evaluation_token_positions": [],
+    "checkpoint_sha256": null,
+    "benchmark_outputs": [],
+    "task_specific_outputs": [],
+    "test_set_status": null
+  },
+  "timing": {
+    "definition": null,
+    "process_to_target_seconds": null,
+    "training_start_to_target_seconds": null,
+    "compile_cache_policy": null,
+    "segments_and_interruptions": [],
+    "preprocessing_seconds": null,
+    "peak_allocated_gib": null,
+    "peak_reserved_gib": null
+  },
+  "environment": {
+    "gpu_model_and_uuid": null,
+    "gpu_power_clock_policy": null,
+    "driver_cuda_pytorch": null,
+    "package_versions_file": null,
+    "cpu_ram_storage": null,
+    "compile_and_thread_settings": null
+  },
+  "correctness_checks": [
+    "132 CPU tests passed",
+    "Original 1B defaults and recorded commands remain unchanged",
+    "New command differs only in PLE coefficient and bounded stop",
+    "Shared budget window and real child-process deadline tested"
+  ],
+  "limitations": [
+    "Planned token budget, not completed training exposures",
+    "One seed per arm; bounded prefix before LR cooldown; A10 hardware departure from RTX 3090",
+    "Historical coefficient-0.1 comparison only at common scheduled token endpoints; no 600M coefficient-0.1 checkpoint is available",
+    "Budget is shared by all three arms; preemption or budget timeout can leave the campaign incomplete; no automatic recovery allocation",
+    "No new GPU time or score recorded in this planned artifact"
+  ],
+  "planned_tokens": 599982080,
+  "authorized_campaign_budget_usd": 11
+}

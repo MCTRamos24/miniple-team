@@ -1,0 +1,39 @@
+{
+  "status": "completed",
+  "campaign_id": "f1e8e4a4747c",
+  "app_url": "https://modal.com/apps/ccsimonepandolfi/main/ap-NnihNaL7pOM4rI9lofZIp4",
+  "deadline_europe_rome": "2026-12-09T04:28:10.514760+01:00",
+  "budget_usd": 11,
+  "shared_resource_seconds": 28484,
+  "reserve_usd": 0.6,
+  "modes": [
+    "off",
+    "eager",
+    "lazy"
+  ],
+  "tokens_per_arm": 599982080,
+  "seed": 1337,
+  "ple_weight_decay": 0.05,
+  "actual_gpu_hours": null,
+  "verification": "132 CPU tests; frozen references; remote canonical streams all PASS",
+  "arms": {
+    "off": "completed; independent evaluation pending",
+    "eager": "completed; independent evaluation pending",
+    "lazy": "completed; independent evaluation pending"
+  },
+  "gpu_startup": {
+    "name": "NVIDIA A10G",
+    "trainable_parameters": 146496016,
+    "effective_tokens_per_update": 163840,
+    "mode": "off"
+  },
+  "completed_at_europe_rome": "2026-12-09T03:58:27+01:00",
+  "active_tasks": 0,
+  "actual_successful_subprocess_hours": 7.389438324986111,
+  "billing_status": "not independently verified; successful subprocess timers and configured public price basis only",
+  "completed_arms": {
+    "off": "/data/runs/compare_600m_wd005_off_f1e8e4a4747c",
+    "eager": "/data/runs/compare_600m_wd005_eager_f1e8e4a4747c",
+    "lazy": "/data/runs/compare_600m_wd005_lazy_f1e8e4a4747c"
+  }
+}

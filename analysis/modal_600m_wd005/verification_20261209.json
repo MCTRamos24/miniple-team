@@ -1,0 +1,14 @@
+{
+  "publication_base_revision": "66c866fc97968a65469f94981b50daca00ca6c86",
+  "cpu_tests": 132,
+  "cpu_result": "PASS",
+  "starter": "PASS",
+  "frozen_references": "PASS",
+  "actual_commands_and_mode_seed_decay_checks": "PASS",
+  "three_endpoints_3662_updates_599982080_tokens": "PASS",
+  "actual_source_and_launcher_hashes_match_checked_out_files": "PASS",
+  "shared_data_fingerprint": "PASS",
+  "checkpoint_hash_status": "Recorded remotely; weights not downloaded or verified locally",
+  "independent_evaluation_status": "pending",
+  "billing_status": "not independently verified"
+}
