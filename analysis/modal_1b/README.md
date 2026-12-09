@@ -14,7 +14,8 @@ and stop before cooldown; these are diagnostic runs, not full-budget Track A.
 Training sources, command geometry, data order and data fingerprint match.
 Only the PLE-decay mode and output path differ between successful arms. The
 observed trainer CE is lowest for off; no robust improvement claim is made.
-Independent off CE/bucket/P2/benchmark evaluation is still pending. Existing
+Independent off CE/bucket/P2/benchmark evaluations and the off paired bootstraps
+were added on 2026-12-08 (see runs.md and docs/REPORT_1B.md). Existing
 independent eager/lazy reports and M3 bootstrap/benchmark evidence are preserved.
 All lazy-versus-eager sequence-bootstrap intervals include zero; they measure
 validation sampling uncertainty, not variability across training seeds.
@@ -113,8 +114,7 @@ by regenerating them to a temporary output directory.
 
 See `../../docs/REPORT_1B.md` for the working report and
 `../../docs/ORAL_CHECKLIST.md` for the measured CPU demo and human decisions.
-Independent off evaluations, paired comparisons, team review, and a matched
-RTX 3090 allocation/second seed remain pending. No new seed or 3090 job has run.
+Team review and a matched RTX 3090 allocation/second seed remain pending. No new seed or 3090 job has run.
 
 ## Selection of M3 versions
 
@@ -122,10 +122,8 @@ The shared figure script, fig1/fig2/fig3, lazy P2 diagnostic, mechanism-check
 text and eager/lazy raw metrics are retained verbatim from M3 commit 814d3c5.
 Metric names follow M3's `metrics_<mode>_1b.jsonl` convention, including our new
 off stream. Our alternative shared implementation and duplicate files are removed.
-The mechanism-check text is M3's original snapshot: its reference to a pending
-off training predates the completed control recorded in this README and REPORT_1B.md.
-The selected M3 PNGs are kept as published, without replacing them with our renders;
-a fresh run of the M3 script can include the now-available off trajectory.
+MECHANISM_CHECK.md and all four figures were later updated to the 3-arm
+comparison (f3adc38); fig2 was then redrawn to show paired differences vs off.
 The shared files remain in M3's original commit 814d3c5. The follow-up on the
 same PR branch adds our off/recovery/pilot/demo/report work without rewriting
 that commit. Main is not merged by this update; M3 source attribution is

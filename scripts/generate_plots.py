@@ -190,9 +190,32 @@ def plot_p2_mechanism():
     print(f"[OK] Salvato {out}")
 
 
+def _ema(values, span):
+    """Exponential moving average (bias-corrected) used only for display."""
+    alpha = 2.0 / (span + 1.0)
+    out, acc, weight = [], 0.0, 0.0
+    for v in values:
+        acc = alpha * v + (1.0 - alpha) * acc
+        weight = alpha + (1.0 - alpha) * weight
+        out.append(acc / weight)
+    return out
+
+
+def _paired_diff(cur, ref):
+    """Step-aligned difference cur - ref over the steps both arms logged."""
+    ref_map, cur_map = dict(ref), dict(cur)
+    steps = sorted(set(ref_map) & set(cur_map))
+    return steps, [cur_map[s] - ref_map[s] for s in steps]
+
+
 def plot_training_curves():
-    train_curves = {}
-    val_curves = {}
+    """Fig. 2: absolute curves (top) and paired differences vs a reference arm (bottom).
+
+    The three arms share data order and batch geometry, so per-step paired
+    differences cancel batch-to-batch noise; the absolute curves alone hide
+    differences of a few millinats behind curves spanning several nats.
+    """
+    train_curves, val_curves, val_end = {}, {}, {}
     seen_events = set()
 
     for m in ARM_ORDER:
@@ -210,6 +233,9 @@ def plot_training_curves():
                 v_pts.append((step, e["val_loss"]))
             elif ev in {"val", "eval", "validation"} and "loss" in e:
                 v_pts.append((step, e["loss"]))
+            elif ev == "diagnostic_validation" and "loss" in e:
+                # Bounded-stop endpoint: same frozen 128x2048 full-vocabulary protocol.
+                val_end[m] = (step, e["loss"])
             elif "train_loss" in e:
                 t_pts.append((step, e["train_loss"]))
             elif ev in {"train", "step", ""} and "loss" in e:
@@ -223,85 +249,106 @@ def plot_training_curves():
         print(f"[SKIP] fig2_training_curves.png: nessun dato di loss trovato (eventi visti: {sorted(seen_events)}).")
         return
 
-    has_diff = len(val_curves) >= 2
-    n_panels = int(bool(train_curves)) + int(bool(val_curves)) + int(has_diff)
-    fig, axes = plt.subplots(1, n_panels, figsize=(5.3 * n_panels, 4.2))
-    if n_panels == 1:
-        axes = [axes]
+    ref = "off" if "off" in val_curves or "off" in train_curves else "eager"
+    others = [m for m in ARM_ORDER if m != ref]
+    ema_span = 25  # logged points (one every 10 updates) -> ~250 updates
 
-    idx = 0
+    fig, axes = plt.subplots(2, 2, figsize=(11.6, 8.2))
+    (ax_tr, ax_va), (ax_dtr, ax_dva) = axes
+
+    def style_line(ax, m, xs, ys, markers=True, lw=None):
+        st = STYLES[m]
+        kw = dict(color=COLORS[m], label=LABELS[m], linestyle=st["linestyle"],
+                  linewidth=lw or st["linewidth"], zorder=st["zorder"], alpha=0.95)
+        if markers:
+            kw.update(marker=st["marker"], markersize=st["markersize"])
+        ax.plot(xs, ys, **kw)
+
+    def add_inset(ax, curves, x_from):
+        ins = ax.inset_axes([0.40, 0.40, 0.56, 0.52])
+        lo, hi = math.inf, -math.inf
+        for m, pts in curves.items():
+            xs, ys = zip(*pts)
+            sel = [(x, y) for x, y in zip(xs, ys) if x >= x_from]
+            if not sel:
+                continue
+            sx, sy = zip(*sel)
+            style_line(ins, m, sx, sy, lw=1.4)
+            lo, hi = min(lo, *sy), max(hi, *sy)
+        if lo < hi:
+            pad = 0.08 * (hi - lo)
+            ins.set_ylim(lo - pad, hi + pad)
+        ins.tick_params(labelsize=7)
+        ins.grid(alpha=0.25)
+        ins.set_title(f"zoom: step ≥ {x_from}", fontsize=7.5)
+        ax.indicate_inset_zoom(ins, edgecolor="#999999", alpha=0.6)
+
+    # (a) absolute training loss (raw logged curves).
     if train_curves:
-        ax = axes[idx]
-        idx += 1
         for m, pts in train_curves.items():
             xs, ys = zip(*pts)
-            st = STYLES[m]
-            ax.plot(
-                xs, ys, color=COLORS[m], label=LABELS[m],
-                linestyle=st["linestyle"],
-                linewidth=1.7 if m == "eager" else 1.25,
-                alpha=0.9, zorder=st["zorder"],
-            )
-        ax.set_title("(a) Training Loss (1B Runs)")
-        ax.set_xlabel("Training step")
-        ax.set_ylabel("Cross-Entropy (nat)")
-        ax.grid(alpha=0.25)
-        ax.legend(frameon=False)
+            style_line(ax_tr, m, xs, ys, markers=False, lw=1.2)
+        # No zoom here: the arms differ by ~1e-3 nat, below the batch noise of the
+        # raw curve; panel (c) shows the paired difference instead.
+        ax_tr.legend(frameon=False, loc="upper right")
+    ax_tr.set_title("(a) Training loss (sampled softmax; not frozen CE)")
+    ax_tr.set_xlabel("Training step")
+    ax_tr.set_ylabel("Cross-entropy (nat)")
+    ax_tr.grid(alpha=0.25)
 
+    # (b) absolute validation CE: scheduled points (+ bounded-stop endpoint) with zoom.
     if val_curves:
-        ax = axes[idx]
-        idx += 1
-        for m, pts in val_curves.items():
+        full = {m: pts + ([val_end[m]] if m in val_end else []) for m, pts in val_curves.items()}
+        for m, pts in full.items():
             xs, ys = zip(*pts)
-            st = STYLES[m]
-            ax.plot(
-                xs, ys, color=COLORS[m], label=LABELS[m],
-                linestyle=st["linestyle"], linewidth=st["linewidth"],
-                marker=st["marker"], markersize=st["markersize"],
-                alpha=0.95, zorder=st["zorder"],
-            )
-        ax.set_title("(b) Validation Loss Trajectory")
-        ax.set_xlabel("Training step")
-        ax.set_ylabel("Validation Cross-Entropy (nat)")
-        ax.grid(alpha=0.25)
-        ax.legend(frameon=False)
+            style_line(ax_va, m, xs, ys)
+        add_inset(ax_va, full, 4000)
+        ax_va.legend(frameon=False, loc="center", bbox_to_anchor=(0.55, 0.22))
+    ax_va.set_title("(b) Validation CE (frozen 128×2048, full vocabulary)")
+    ax_va.set_xlabel("Training step")
+    ax_va.set_ylabel("Validation cross-entropy (nat)")
+    ax_va.grid(alpha=0.25)
 
-    if has_diff:
-        ax = axes[idx]
+    def diff_axes(ax, title):
         ax.axhspan(-0.005, 0.005, color="#E0E0E0", alpha=0.55, label="±0.005 practical band")
         ax.axhline(0.0, color="#333333", linestyle="--", linewidth=1.1)
-
-        if "off" in val_curves:
-            ref = dict(val_curves["off"])
-            for m in ("eager", "lazy"):
-                if m not in val_curves:
-                    continue
-                cur = dict(val_curves[m])
-                steps = sorted(set(ref) & set(cur))
-                diffs = [cur[s] - ref[s] for s in steps]
-                st = STYLES[m]
-                ax.plot(
-                    steps, diffs, color=COLORS[m], label=f"{m} − off",
-                    linestyle=st["linestyle"], linewidth=1.8,
-                    marker=st["marker"], markersize=4.0, zorder=st["zorder"],
-                )
-            ax.set_title("(c) Validation Loss Difference vs off")
-            ax.set_ylabel("Δ Validation CE (nat; negative = better)")
-        else:
-            ref = dict(val_curves["eager"])
-            cur = dict(val_curves["lazy"])
-            steps = sorted(set(ref) & set(cur))
-            diffs = [cur[s] - ref[s] for s in steps]
-            ax.plot(
-                steps, diffs, color=COLORS["lazy"], label="lazy − eager",
-                linestyle="-", linewidth=1.8, marker="o", markersize=4.0, zorder=4,
-            )
-            ax.set_title("(c) Validation Loss Difference (lazy − eager)")
-            ax.set_ylabel("Δ Validation CE (nat; negative = lazy better)")
-
+        ax.set_title(title)
         ax.set_xlabel("Training step")
+        ax.set_ylabel(f"Δ CE vs {ref} (nat; negative = better)")
         ax.grid(alpha=0.25)
-        ax.legend(frameon=False, loc="upper left")
+        ax.legend(frameon=False, loc="upper left", fontsize=8)
+
+    # (c) paired training-loss difference (same batches, EMA-smoothed for display).
+    if ref in train_curves:
+        for m in others:
+            if m not in train_curves:
+                continue
+            steps, diffs = _paired_diff(train_curves[m], train_curves[ref])
+            ax_dtr.plot(steps, diffs, color=COLORS[m], linewidth=0.6, alpha=0.25)
+            ax_dtr.plot(steps, _ema(diffs, ema_span), color=COLORS[m],
+                        linestyle=STYLES[m]["linestyle"], linewidth=1.8,
+                        label=f"{m} − {ref} (EMA {ema_span} logs)", zorder=STYLES[m]["zorder"])
+    diff_axes(ax_dtr, f"(c) Paired training-loss difference vs {ref}")
+    ax_dtr.set_ylim(-0.01, 0.01)
+
+    # (d) paired validation difference at each scheduled point and at the endpoint.
+    if ref in val_curves:
+        for m in others:
+            if m not in val_curves:
+                continue
+            steps, diffs = _paired_diff(val_curves[m], val_curves[ref])
+            st = STYLES[m]
+            ax_dva.plot(steps, diffs, color=COLORS[m], label=f"{m} − {ref}",
+                        linestyle=st["linestyle"], linewidth=1.8, marker=st["marker"],
+                        markersize=4.0, zorder=st["zorder"])
+            if m in val_end and ref in val_end and val_end[m][0] == val_end[ref][0]:
+                ax_dva.plot([val_end[m][0]], [val_end[m][1] - val_end[ref][1]], marker="D",
+                            markersize=6, markerfacecolor="white", markeredgecolor=COLORS[m],
+                            markeredgewidth=1.6, linestyle="none", zorder=5)
+        if val_end:
+            ax_dva.plot([], [], marker="D", markerfacecolor="white", markeredgecolor="#333333",
+                        linestyle="none", label="final step (bounded-stop eval)")
+    diff_axes(ax_dva, f"(d) Validation CE difference vs {ref}")
 
     fig.tight_layout()
     out = FIG_DIR / "fig2_training_curves.png"
