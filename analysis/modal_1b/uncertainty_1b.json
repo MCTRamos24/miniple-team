@@ -1,0 +1,242 @@
+{
+  "inputs": {
+    "eager": "analysis/modal_1b/eager_bucket_ce.json",
+    "lazy": "analysis/modal_1b/lazy_bucket_ce.json",
+    "off": "analysis/modal_1b/off_bucket_ce.json"
+  },
+  "off_backend": {
+    "device": "cuda",
+    "dtype": "torch.float32",
+    "torch_version": "2.14.1+cu130"
+  },
+  "resamples": 10000,
+  "seed": 1337,
+  "delta_min": 0.005,
+  "scope": "validation-set sampling only; one training seed per arm; not seed variability",
+  "pairs": {
+    "lazy - eager": {
+      "rare": {
+        "delta": -0.004530444200660299,
+        "ci95": [
+          -0.02645978795463569,
+          0.016794195546284245
+        ],
+        "ci90": [
+          -0.022818564139148453,
+          0.013155986423618668
+        ],
+        "p_delta_lt_0": 0.6569,
+        "p_two_sided": 0.6862,
+        "inside_delta_min_90": false
+      },
+      "medium": {
+        "delta": 0.004115454155911086,
+        "ci95": [
+          -0.00707003943529821,
+          0.015243388204664964
+        ],
+        "ci90": [
+          -0.005170650810426764,
+          0.013488040518909382
+        ],
+        "p_delta_lt_0": 0.2289,
+        "p_two_sided": 0.4578,
+        "inside_delta_min_90": false
+      },
+      "frequent": {
+        "delta": -0.0009079002448048178,
+        "ci95": [
+          -0.0034605713358266386,
+          0.0016265668096629177
+        ],
+        "ci90": [
+          -0.003048731717593714,
+          0.00122873621174857
+        ],
+        "p_delta_lt_0": 0.7662,
+        "p_two_sided": 0.4676,
+        "inside_delta_min_90": true
+      },
+      "total": {
+        "delta": -0.0006710436679715492,
+        "ci95": [
+          -0.003033952035019782,
+          0.0017024383514996667
+        ],
+        "ci90": [
+          -0.002635418461037142,
+          0.0013085853300591976
+        ],
+        "p_delta_lt_0": 0.7173,
+        "p_two_sided": 0.5654,
+        "inside_delta_min_90": true
+      }
+    },
+    "eager - off": {
+      "rare": {
+        "delta": 0.004777447119154706,
+        "ci95": [
+          -0.01846170130945751,
+          0.028250653138218545
+        ],
+        "ci90": [
+          -0.014593998482973951,
+          0.024543786858676964
+        ],
+        "p_delta_lt_0": 0.3424,
+        "p_two_sided": 0.6848,
+        "inside_delta_min_90": false
+      },
+      "medium": {
+        "delta": -0.010910285279582927,
+        "ci95": [
+          -0.02225864677775328,
+          0.000628620179707108
+        ],
+        "ci90": [
+          -0.020503950205616,
+          -0.0013517777091827691
+        ],
+        "p_delta_lt_0": 0.9685,
+        "p_two_sided": 0.063,
+        "inside_delta_min_90": false
+      },
+      "frequent": {
+        "delta": 0.0031686145825064642,
+        "ci95": [
+          0.0007032481485076014,
+          0.0056949006819397964
+        ],
+        "ci90": [
+          0.0010743271535389677,
+          0.005298713687577893
+        ],
+        "p_delta_lt_0": 0.007,
+        "p_two_sided": 0.014,
+        "inside_delta_min_90": false
+      },
+      "total": {
+        "delta": 0.002324507980468571,
+        "ci95": [
+          -4.825814155471339e-05,
+          0.004758269517134072
+        ],
+        "ci90": [
+          0.0003232659576105191,
+          0.004358753755017419
+        ],
+        "p_delta_lt_0": 0.0276,
+        "p_two_sided": 0.0552,
+        "inside_delta_min_90": true
+      }
+    },
+    "lazy - off": {
+      "rare": {
+        "delta": 0.000247002918494407,
+        "ci95": [
+          -0.02147355331083853,
+          0.022082924881802482
+        ],
+        "ci90": [
+          -0.01790668408166844,
+          0.01862766414792346
+        ],
+        "p_delta_lt_0": 0.4913,
+        "p_two_sided": 0.9826,
+        "inside_delta_min_90": false
+      },
+      "medium": {
+        "delta": -0.0067948311236718404,
+        "ci95": [
+          -0.017930636982113054,
+          0.004411150250348059
+        ],
+        "ci90": [
+          -0.016243908547528683,
+          0.0026857866711259993
+        ],
+        "p_delta_lt_0": 0.8825,
+        "p_two_sided": 0.235,
+        "inside_delta_min_90": false
+      },
+      "frequent": {
+        "delta": 0.002260714337701646,
+        "ci95": [
+          -0.00018271622268551467,
+          0.004671466823348882
+        ],
+        "ci90": [
+          0.0002454830816415912,
+          0.004289664247357664
+        ],
+        "p_delta_lt_0": 0.0352,
+        "p_two_sided": 0.0704,
+        "inside_delta_min_90": true
+      },
+      "total": {
+        "delta": 0.0016534643124970216,
+        "ci95": [
+          -0.000681537904620566,
+          0.003974849171183103
+        ],
+        "ci90": [
+          -0.00031534517140840984,
+          0.0036160400900389065
+        ],
+        "p_delta_lt_0": 0.0829,
+        "p_two_sided": 0.1658,
+        "inside_delta_min_90": true
+      }
+    }
+  },
+  "family": {
+    "lazy - eager/rare": {
+      "p_two_sided": 0.6862,
+      "p_holm": 1.0
+    },
+    "lazy - eager/medium": {
+      "p_two_sided": 0.4578,
+      "p_holm": 1.0
+    },
+    "lazy - eager/frequent": {
+      "p_two_sided": 0.4676,
+      "p_holm": 1.0
+    },
+    "lazy - eager/total": {
+      "p_two_sided": 0.5654,
+      "p_holm": 1.0
+    },
+    "eager - off/rare": {
+      "p_two_sided": 0.6848,
+      "p_holm": 1.0
+    },
+    "eager - off/medium": {
+      "p_two_sided": 0.063,
+      "p_holm": 0.63
+    },
+    "eager - off/frequent": {
+      "p_two_sided": 0.014,
+      "p_holm": 0.168
+    },
+    "eager - off/total": {
+      "p_two_sided": 0.0552,
+      "p_holm": 0.6072
+    },
+    "lazy - off/rare": {
+      "p_two_sided": 0.9826,
+      "p_holm": 1.0
+    },
+    "lazy - off/medium": {
+      "p_two_sided": 0.235,
+      "p_holm": 1.0
+    },
+    "lazy - off/frequent": {
+      "p_two_sided": 0.0704,
+      "p_holm": 0.6336
+    },
+    "lazy - off/total": {
+      "p_two_sided": 0.1658,
+      "p_holm": 1.0
+    }
+  }
+}
