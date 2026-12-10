@@ -11,9 +11,14 @@ next-token generalization? Eager decays every row; lazy decays rows with a nonze
 accumulated gradient. An off arm is needed to establish an effect against no decay.
 At the 1B-token endpoint, off has the lowest validation CE in every independent
 evaluation (trainer diagnostic, GPU BF16, FP32 bucket CE); both decay arms are
-worse by 2-3 millinats. P2 confirms the mechanism (eager < lazy < off static/context
-ratio), but the stronger suppression does not translate into lower CE. This is a
-one-seed development observation, so no robust winner is declared.
+higher by 2-3 millinats. P2 confirms the mechanism (eager < lazy < off static/context
+ratio), but the stronger suppression does not translate into lower CE. Every total
+difference lies inside the pre-registered margin of 0.005 nats (90% paired-bootstrap
+intervals), and it is no larger than the difference between two runs of the same
+off configuration (up to 0.005 nats; see "Run-to-run variation"). The supported
+claim is therefore a null result: at 1B tokens, selective PLE decay changes the
+static table as intended but has no detectable effect on validation CE. This is a
+one-seed development observation, so no winner is declared.
 
 ## Method
 
@@ -64,8 +69,14 @@ The BF16 column uses the same backend for all arms: eager - off = +0.002621,
 lazy - off = +0.001838, lazy - eager = -0.000783. The off FP32 bucket report ran on
 CUDA (Colab L4) while eager/lazy ran on CPU; `evaluate_bucket_ce.py` sets
 `float32_matmul_precision("high")`, which permits TF32 matmuls on CUDA, so the
-off FP32 numbers carry a small backend offset (BF16 - FP32 is -5.3e-5 for off
-against -3.5e-4 / -2.4e-4 for eager / lazy). The paired bootstraps below inherit it.
+off FP32 numbers carry a small backend offset. BF16 - FP32 is positive in every arm:
++5.3e-5 for off (both scores on CUDA) against +3.5e-4 / +2.4e-4 for eager / lazy
+(CUDA BF16 against CPU FP32). The off FP32 score is therefore probably slightly high
+relative to a CPU FP32 score, by roughly 2-3e-4 nats, which would make the decay - off
+differences below slightly too small, not too large. The BF16 column, which shares one
+backend, agrees: its decay - off gaps (+0.00262 / +0.00184) exceed the FP32 ones
+(+0.00232 / +0.00165). The paired bootstraps below inherit the offset until off is
+re-scored on CPU FP32 (batch 1).
 
 | Comparison | Bucket | Delta CE | 95% paired sequence-bootstrap interval | P(delta < 0) |
 |---|---|---:|---:|---:|
@@ -82,12 +93,25 @@ against -3.5e-4 / -2.4e-4 for eager / lazy). The paired bootstraps below inherit
 | lazy - off | frequent | +0.00226071 | [-0.00018272, +0.00467147] | 0.035 |
 | lazy - off | total | +0.00165346 | [-0.00068154, +0.00397485] | 0.083 |
 
-All intervals include zero except eager - off on frequent tokens, whose lower bound
-(+0.0007) is only a few times the CUDA/CPU backend offset noted above; treat it as
-suggestive until off is re-scored on CPU FP32. The bootstrap measures validation-sequence sampling
-uncertainty only; it does not estimate variability across training seeds. There
-are no unseen targets in the frozen validation slice, so unseen CE is null.
-Rare has 5531 targets and is particularly uncertain.
+Eleven of the twelve 95% intervals include zero. The exception, eager - off on
+frequent tokens, has a two-sided bootstrap p of 0.014; Holm-adjusted over the twelve
+intervals it is 0.17, and about 0.6 exclusions are expected among twelve 95% intervals
+when there is no effect. The backend offset above most likely works against off, so a
+CPU re-score is not expected to remove it. It is not reported as an effect because of
+the multiplicity, the single seed and the run-to-run variation below.
+
+Equivalence (TOST at alpha = 0.05 against the pre-registered delta_min = 0.005, which
+`templates/PROPOSAL.md` defines for decay vs off): the 90% intervals of the total are
+eager - off [+0.00032, +0.00436], lazy - off [-0.00032, +0.00362] and lazy - eager
+[-0.00264, +0.00131], all inside +-0.005 (`scripts/uncertainty_1b.py`,
+`analysis/modal_1b/uncertainty_1b.json`, which also re-checks that its draws reproduce
+the committed 95% intervals). Lazy vs eager was registered as an ablation without its
+own margin, so +-0.005 is used there only for reference.
+
+The bootstrap measures validation-sequence sampling uncertainty only; it does not
+estimate variability across training runs or seeds. There are no unseen targets in
+the frozen validation slice, so unseen CE is null. Rare has 5531 targets and is
+particularly uncertain.
 
 The full zero-shot evaluations are committed for all three arms. Primary task metrics
 are preserved below (percent); raw acc and acc_norm remain in the source JSONs.
@@ -98,7 +122,43 @@ are preserved below (percent); raw acc and acc_norm remain in the source JSONs.
 | lazy | 29.267 | 61.371 | 48.779 | 26.451 |
 | off | 29.536 | 62.133 | 47.264 | 25.768 |
 
-Differences between arms are within about one standard error per task.
+Most differences are within about one standard error of the difference (SE from the
+per-task stderr in the JSONs, independent samples assumed). The largest are ARC-Easy
+decay - off (+1.6 points, about 1.1 SE) and ARC-Challenge: eager - off -2.6 points
+(1.4 SE) and lazy - eager +3.2 points (1.8 SE). With 4 tasks x 3 pairs and one seed,
+no ordering is claimed; ARC-Challenge has 1,172 questions. Mean of the four primary
+metrics: off 41.18, eager 40.86, lazy 41.47.
+
+## Run-to-run variation (600M off replicate)
+
+The 600M campaign (`analysis/modal_600m_wd005/`, commit ae6025f) re-ran the off arm
+with the same trainer sources, seed 1337, data order, batch geometry and 3B schedule as
+the 1B off arm. Off ignores the PLE coefficient, so up to update 3500 the two off runs
+are replicates of one configuration; they differ only in the stop step, the inactive
+coefficient (0.05 vs 0.1), the output path, CPU/RAM caps and the GPU variant (A10G for
+the 600M off run, A10 for all three 1B arms). Their in-training validation CE (BF16,
+same 128 x 2048 targets) differs at the 14 common updates by a mean of -0.0019, SD
+0.0028 and at most 0.0067 nats; from update 2000 to 3500 the SD is 0.0023 and the
+largest difference 0.0050 (`scripts/replicate_noise.py`,
+`analysis/modal_600m_wd005/off_replicate_noise.json`).
+
+The 1B arm differences at the endpoint (+0.0026, +0.0018, -0.0008 in BF16) are of
+the same size or smaller. This one replicate pair shares the initial weights, so it is
+not a seed-variance estimate (seed variance is usually at least as large), and it
+ends at update 3500, before the 1B endpoint. It is still the only measurement of
+training-run variation in this project, and it means the bootstrap intervals above
+understate the uncertainty of an arm comparison.
+
+## 600M half-decay campaign (lambda = 0.05)
+
+Off, eager and lazy were trained for 3662 updates (599,982,080 targets) with the PLE
+coefficient halved to 0.05 and everything else as in the 1B arms (campaign
+f1e8e4a4747c, Modal, shared $11 allocation). Only the trainer's own BF16 diagnostic
+CE exists: off 3.4299051, eager 3.4307747, lazy 3.4275906, so eager - off +0.00087
+and lazy - off -0.00231. Both are smaller than the off replicate difference above.
+The arms also ran on different GPU variants (off and lazy A10G, eager A10). No
+independent checkpoint evaluation, bucket CE, P2 or benchmark was run, so these
+numbers are diagnostic only and are not compared with the 1B endpoint.
 
 ## Mechanism and interpretation
 
@@ -124,8 +184,9 @@ analysis/modal_300m/README.md. They are separate from the new scratch off-1B arm
 
 ## Cost and limitations
 
-- One training seed per arm so far; a second seed on the same RTX 3090 stack
-  remains contingent on an explicit allocation. Bootstrap is not a substitute.
+- One training seed per arm; a second seed was not run. The bootstrap is not a
+  substitute. The only run-to-run estimate is the 600M off replicate (same seed,
+  different GPU variant), whose differences are as large as the 1B arm gaps.
 - The 1B schedule has not cooled down; this is a bounded diagnostic, not a fully
   optimized shorter recipe. None of the three measured arms reaches the course CE target.
 - The A10 results are preliminary hardware departures from the RTX 3090 task.
@@ -153,8 +214,9 @@ analysis/modal_300m/README.md. They are separate from the new scratch off-1B arm
 ## Completion work
 
 All three arms are trained and evaluated (frozen CE, per-sequence bucket CE,
-paired bootstraps, P2 diagnostics, full four-task suite). Remaining: re-score off
-bucket CE on CPU FP32 (batch 1) so all three bucket reports share one backend, and
-a second seed if compute is allocated.
+paired bootstraps, equivalence intervals, P2 diagnostics, full four-task suite).
+Remaining: re-score off bucket CE on CPU FP32 (batch 1) so all three bucket reports
+share one backend; independent evaluation of the 600M checkpoints if wanted; a
+second seed if compute is allocated.
 Do not overwrite the existing independent M3 results or infer scores from plots.
 Have the team review artifacts/figures and finalize speaking roles and report.

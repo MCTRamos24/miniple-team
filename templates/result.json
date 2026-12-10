@@ -1,71 +1,163 @@
 {
   "schema_version": 1,
-  "status": "template_fill_before_submission",
-  "track": null,
-  "run_name": null,
-  "hypothesis": null,
-  "code_revision_or_patch": null,
-  "command": null,
-  "seed": null,
-  "starting_condition": null,
+  "status": "bounded_1b_comparison_complete_off_cpu_rescore_pending",
+  "track": "A (bounded 1B-token comparison; not the full 2,999,910,400-token budget)",
+  "run_name": {
+    "control": "compare_1b_off_eca45289b2cf",
+    "candidate": "compare_1b_eager_a0b90dc5830a",
+    "ablation": "compare_1b_lazy_a0b90dc5830a"
+  },
+  "hypothesis": "Two-sided (templates/PROPOSAL.md): decoupled weight decay (lambda=0.1, AdamW-group LR) on the static PLE table lowers (H1) or raises (H2) frozen full-vocabulary CE relative to no decay; eager decays all rows, lazy only rows with a gradient.",
+  "code_revision_or_patch": {
+    "treatment": "b907bf2 (merged via PRs #1-#5)",
+    "bounded_launcher": "98f61c0 (scripts/modal_1b.py; off mode 4f49e50)",
+    "training_source_sha256": {
+      "train.py": "c633ace82d68c50090eca0528fa8eaabf4a1d18aaedb444576eb3ba1581c869e",
+      "muon.py": "1e97ad21b7f2473c1d753e683c027f2f452baf9820fb54d7681c643bf16e57d8",
+      "ple_decay.py": "d996273d0ec2384434b74f569aedd21c4900dac8863b2a2bb6694c14d0b46586",
+      "validation_reference.py": "6c432ed5eac2800d936dc21627bdc4c10009aa7a72dd2bd65ca9279bb7183b54",
+      "attention_sinks.py": "53fbc80c7a58d4a5777211abd736ed64be8ab0826abe17e93db44fa440c9d95d",
+      "model.py": "e2218ba9eabc72a205e007814bde4f3d638874196e9d171b8078e87755e5f75c",
+      "sampled_softmax.py": "9035028cd44ac39a2a94bcbec9f278f4c354b4725d4271033d250c3c086cb11e",
+      "data_progress.py": "a6a8c97e015ae201f855cf07f5bb34f51718490059818b006680102e6acccda4"
+    },
+    "training_sources_identical_across_arms": true
+  },
+  "command": {
+    "eager_and_lazy": "modal run --detach scripts/modal_1b.py",
+    "off": "modal run --detach scripts/modal_1b.py --modes off --budget-usd 18 --previous-attempt d5a18f3ccc3b",
+    "train_py_argv": "analysis/modal_1b/<mode>_training_config.json; arms differ only in --ple-decay and --out-dir"
+  },
+  "seed": 1337,
+  "starting_condition": "random initialization (all arms)",
   "base_checkpoint_sha256": null,
-  "inherited_training_tokens": null,
+  "inherited_training_tokens": 0,
   "parameters": {
-    "unique_total_during_training": null,
-    "trainable": null,
-    "active_per_token": null,
-    "auxiliary": null,
-    "deployed": null
+    "unique_total_during_training": 146496016,
+    "trainable": 146496016,
+    "active_per_token": 146496016,
+    "auxiliary": 0,
+    "deployed": 146496016
   },
   "data": {
-    "manifest": null,
-    "tokenizer_sha256": null,
-    "validation_sha256": null,
+    "manifest": "baselines/3b/data.sha256 (all canonical stream hashes PASS in remote preflight)",
+    "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+    "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
     "sources_and_revisions": [],
-    "mixture_by_token_count": null,
-    "nonpadding_token_exposures": null,
-    "replayed_tokens": null,
-    "auxiliary_prediction_events": null,
+    "mixture_by_token_count": "unchanged baseline mixture; the 1B endpoint precedes the mixture change at 1.5B tokens",
+    "nonpadding_token_exposures": 999915520,
+    "replayed_tokens": 0,
+    "auxiliary_prediction_events": 0,
     "sft_unmasked_response_tokens": null
   },
   "training": {
-    "effective_batch_tokens": null,
-    "context_length": null,
-    "optimizer_and_schedule": null,
-    "precision": null,
+    "effective_batch_tokens": 163840,
+    "context_length": 2048,
+    "optimizer_and_schedule": "MuonAdamW unchanged (Muon 8e-4 wd 0.1; AdamW 6e-4 wd 0.0) + manual PLE decay lambda=0.1 after each step (eager/lazy); unchanged 3B schedule stopped at update 6103, before cooldown",
+    "precision": "bf16 training (sampled softmax pr360, full softmax at decay); evaluation BF16 GPU and FP32 bucket CE",
     "eval_grid_tokens": 40960000,
-    "all_attempts_gpu_hours": null
+    "all_attempts_gpu_hours": {
+      "off": null,
+      "eager": 4.289602576423333,
+      "lazy": 4.230744874668611,
+      "off_successful_attempt": 4.079774130574167,
+      "note": "off first attempt d5a18f3ccc3b preempted, not fully timed; project-wide measured lower bound 22.69 GPU-h in runs.md"
+    }
   },
   "evaluation": {
-    "final_ce": null,
+    "final_ce": {
+      "off": 3.3279353603720665,
+      "eager": 3.3305564746260643,
+      "lazy": 3.3297732397913933
+    },
     "target_ce": 3.0082439556717873,
-    "target_reached": null,
+    "target_reached": false,
     "preceding_evaluation": null,
     "qualifying_evaluation": null,
-    "actual_evaluation_token_positions": [],
-    "checkpoint_sha256": null,
-    "benchmark_outputs": [],
-    "task_specific_outputs": [],
-    "test_set_status": null
+    "actual_evaluation_token_positions": [
+      999915520
+    ],
+    "checkpoint_sha256": {
+      "off": "5c3e6c598b43616628261886a3572beca67e18ff4f33a4791ee5c487f014e48b",
+      "eager": "c118235649c6c2e4b4aa68d8bf8894905b5ec8e0cd56cebffbd82a8a3b0a7731",
+      "lazy": "f8407d9622f7f1faf8a722905369740b45753898d69064a4164c72fae0880339"
+    },
+    "benchmark_outputs": [
+      "analysis/modal_1b/off_1b_zeroshot.json",
+      "analysis/modal_1b/eager_1b_zeroshot.json",
+      "analysis/modal_1b/lazy_1b_zeroshot.json"
+    ],
+    "task_specific_outputs": [
+      "analysis/modal_1b/off_bucket_ce.json",
+      "analysis/modal_1b/eager_bucket_ce.json",
+      "analysis/modal_1b/lazy_bucket_ce.json",
+      "analysis/modal_1b/bootstrap_eager_vs_off.json",
+      "analysis/modal_1b/bootstrap_lazy_vs_off.json",
+      "analysis/modal_1b/bootstrap_lazy_vs_eager.json",
+      "analysis/modal_1b/uncertainty_1b.json",
+      "analysis/modal_600m_wd005/off_replicate_noise.json",
+      "analysis/modal_1b/p2_off_1b.json",
+      "analysis/modal_1b/p2_eager_1b.json",
+      "analysis/modal_1b/p2_lazy_1b.json"
+    ],
+    "test_set_status": "public frozen development validation only; no instructor held-out test evaluated",
+    "final_ce_definition": "scripts/evaluate_loss.py, GPU BF16 (Colab L4), on the saved 6103-update checkpoint"
   },
   "timing": {
-    "definition": null,
+    "definition": "training subprocess launch to exit per arm (includes compile and validation); not time-to-target",
     "process_to_target_seconds": null,
     "training_start_to_target_seconds": null,
-    "compile_cache_policy": null,
-    "segments_and_interruptions": [],
+    "compile_cache_policy": "fresh container per arm",
+    "segments_and_interruptions": [
+      {
+        "arm": "off",
+        "seconds": 14687.186870067,
+        "interrupted": false
+      },
+      {
+        "arm": "eager",
+        "seconds": 15442.569275124,
+        "interrupted": false
+      },
+      {
+        "arm": "lazy",
+        "seconds": 15230.681548807,
+        "interrupted": false
+      },
+      {
+        "arm": "off (first attempt d5a18f3ccc3b)",
+        "seconds": null,
+        "interrupted": true,
+        "note": "Modal preemption after update 2250; not resumed"
+      }
+    ],
     "preprocessing_seconds": null,
     "peak_allocated_gib": null,
     "peak_reserved_gib": null
   },
   "environment": {
-    "gpu_model_and_uuid": null,
+    "gpu_model_and_uuid": "Modal 1x NVIDIA A10 24 GB (all three 1B arms; nvidia-smi output in *_training_config.json)",
     "gpu_power_clock_policy": null,
-    "driver_cuda_pytorch": null,
-    "package_versions_file": null,
+    "driver_cuda_pytorch": "driver 620.70.06; torch 2.8.0+cu128; flash_attn 2.8.3.post1; liger_kernel 0.8.4; triton 3.4.0",
+    "package_versions_file": "analysis/modal_1b/<mode>_training_config.json (packages)",
     "cpu_ram_storage": null,
-    "compile_and_thread_settings": null
+    "compile_and_thread_settings": "torch.compile max-autotune-no-cudagraphs"
   },
-  "correctness_checks": [],
-  "limitations": []
+  "correctness_checks": [
+    "scripts/check_starter.py PASS; CPU test suite 136 passed (+28 subtests), pytest on CPU, 10/12/2026",
+    "Flag off bit-identical to the unmodified loop for 50 steps; resume bit-identical (eager, lazy); 10 mutation bugs caught",
+    "Checkpoint SHA256, strict state dict, step, seed and data fingerprint verified locally (off_checkpoint_verification.json)",
+    "FP32 bucket CE total equals the official evaluator within 1e-6 on CPU (eager, lazy)",
+    "scripts/uncertainty_1b.py reproduces the committed 95% bootstrap intervals exactly",
+    "evaluate_loss.py reproduces the supplied 3B CE within 0.001 (3.0080146)"
+  ],
+  "limitations": [
+    "One seed per arm; no sigma_run. Only run-to-run estimate: one same-seed off replicate (600M campaign), differences up to 0.0067 nats.",
+    "999,915,520 of 2,999,910,400 tokens; before cooldown and the mixture change; target CE not reached.",
+    "Modal A10 instead of RTX 3090; no speed claim.",
+    "Off FP32 bucket CE computed on CUDA, eager/lazy on CPU; CPU re-score of off pending.",
+    "Single lambda (0.1); the 600M lambda=0.05 campaign has trainer diagnostics only.",
+    "Peak memory not recorded.",
+    "Public development validation only."
+  ]
 }
