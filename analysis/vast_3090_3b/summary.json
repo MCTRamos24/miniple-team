@@ -1,0 +1,134 @@
+{
+  "campaign": "vast_3090_3b",
+  "hardware": "1x NVIDIA GeForce RTX 3090 (Vast.ai host:151822, m:81287, Czechia, CZ)",
+  "zero_shot_backend": "Google Colab GPU, PyTorch sdpa (truncated_requests=0, limit=null)",
+  "git_revision": "b5c9ad79ad61e030ec0042e9473e2de242d21c36",
+  "baseline_3b_ce": 3.0082439556717873,
+  "runs": [
+    {
+      "name": "3090_lazy_3b_wd005_1337",
+      "ple_decay": "lazy",
+      "ple_weight_decay": 0.05,
+      "seed": 1337,
+      "steps": 18310,
+      "training_tokens": 2999910400,
+      "checkpoint_sha256": "bdd6bac8e78c07665dedc5541e616f87e1b185c9a2acf3eff2e9f69801a49f61",
+      "val_ce_bf16": 3.009125880897045,
+      "delta_vs_baseline_3b": 0.0008819252252578735,
+      "perplexity": 20.269674069800093,
+      "bucket_ce_bf16": {
+        "rare": 5.174835536021983,
+        "medium": 4.6610814471157545,
+        "frequent": 2.846711223916453,
+        "unseen": null
+      },
+      "ratio_median": 0.15121987462043762,
+      "ratio_l0": 0.08658921718597412,
+      "ratio_l17": 0.44902127981185913,
+      "ratio_rare": 0.13673987984657288,
+      "ratio_medium": 0.15667368471622467,
+      "ratio_frequent": 0.16008315980434418,
+      "trainer_gpu_hours": 10.589315,
+      "zero_shot": {
+        "hellaswag_acc_norm": 0.32822146982672773,
+        "piqa_acc": 0.6447225244831338,
+        "arc_easy_acc": 0.5357744107744108,
+        "arc_challenge_acc_norm": 0.26109215017064846
+      }
+    },
+    {
+      "name": "3090_lazy_3b_1337",
+      "ple_decay": "lazy",
+      "ple_weight_decay": 0.1,
+      "seed": 1337,
+      "steps": 18310,
+      "training_tokens": 2999910400,
+      "checkpoint_sha256": "196bac41851db11314e451b10e4449c3b378873510e8a38cdd58368d3f5ae060",
+      "val_ce_bf16": 3.009951874613762,
+      "delta_vs_baseline_3b": 0.00170791894197464,
+      "perplexity": 20.28642360977673,
+      "bucket_ce_bf16": {
+        "rare": 5.157398742692389,
+        "medium": 4.668568737436571,
+        "frequent": 2.8475888135572376,
+        "unseen": null
+      },
+      "ratio_median": 0.12364442646503448,
+      "ratio_l0": 0.07064487785100937,
+      "ratio_l17": 0.34784799814224243,
+      "ratio_rare": 0.11893800646066666,
+      "ratio_medium": 0.12940865755081177,
+      "ratio_frequent": 0.12257988750934601,
+      "trainer_gpu_hours": 10.693848,
+      "zero_shot": {
+        "hellaswag_acc_norm": 0.32573192591117306,
+        "piqa_acc": 0.6523394994559304,
+        "arc_easy_acc": 0.5416666666666666,
+        "arc_challenge_acc_norm": 0.25853242320819114
+      }
+    },
+    {
+      "name": "3090_eager_3b_wd005_1337",
+      "ple_decay": "eager",
+      "ple_weight_decay": 0.05,
+      "seed": 1337,
+      "steps": 18310,
+      "training_tokens": 2999910400,
+      "checkpoint_sha256": "555330f08e0f2977ad9024488ce14a08cec8fae811a5e46901acc72e03e78152",
+      "val_ce_bf16": 3.011319287121296,
+      "delta_vs_baseline_3b": 0.003075331449508667,
+      "perplexity": 20.314182493751108,
+      "bucket_ce_bf16": {
+        "rare": 5.1693883949570925,
+        "medium": 4.665896197430346,
+        "frequent": 2.8490983103146124,
+        "unseen": null
+      },
+      "ratio_median": 0.13143163919448853,
+      "ratio_l0": 0.07461951673030853,
+      "ratio_l17": 0.38728153705596924,
+      "ratio_rare": 0.10980500280857086,
+      "ratio_medium": 0.13392871618270874,
+      "ratio_frequent": 0.1502942442893982,
+      "trainer_gpu_hours": 10.599282,
+      "zero_shot": {
+        "hellaswag_acc_norm": 0.3286197968532165,
+        "piqa_acc": 0.6409140369967355,
+        "arc_easy_acc": 0.5303030303030303,
+        "arc_challenge_acc_norm": 0.25341296928327645
+      }
+    },
+    {
+      "name": "3090_eager_3b_1337",
+      "ple_decay": "eager",
+      "ple_weight_decay": 0.1,
+      "seed": 1337,
+      "steps": 18310,
+      "training_tokens": 2999910400,
+      "checkpoint_sha256": "fa61fbe88bbb1f17cfaa6f56279a4809e0e0656da6926213d31f940bb2c4ce71",
+      "val_ce_bf16": 3.012137196958065,
+      "delta_vs_baseline_3b": 0.003893241286277771,
+      "perplexity": 20.330804460146936,
+      "bucket_ce_bf16": {
+        "rare": 5.163897901064368,
+        "medium": 4.660920947349339,
+        "frequent": 2.8505542872755587,
+        "unseen": null
+      },
+      "ratio_median": 0.09273397922515869,
+      "ratio_l0": 0.05429661273956299,
+      "ratio_l17": 0.2507661283016205,
+      "ratio_rare": 0.0770450085401535,
+      "ratio_medium": 0.09461423754692078,
+      "ratio_frequent": 0.10656650364398956,
+      "trainer_gpu_hours": 10.595611,
+      "zero_shot": {
+        "hellaswag_acc_norm": 0.32792272455686117,
+        "piqa_acc": 0.6507072905331882,
+        "arc_easy_acc": 0.5484006734006734,
+        "arc_challenge_acc_norm": 0.26109215017064846
+      }
+    }
+  ],
+  "total_trainer_gpu_hours": 42.478056
+}
