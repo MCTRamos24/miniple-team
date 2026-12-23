@@ -1,0 +1,58 @@
+{
+  "resamples": 10000,
+  "seed": 1337,
+  "sequences": 128,
+  "scope": "validation-set sampling only; not seed variability (sigma_run)",
+  "delta_definition": "CE_B - CE_A (ratio of sums over sequences)",
+  "results": {
+    "rare": {
+      "targets": 5531,
+      "delta": -0.005490493892723817,
+      "ci95": [
+        -0.030777161066526292,
+        0.02060812988138318
+      ],
+      "p_delta_lt_0": 0.6598,
+      "valid_resamples": 10000
+    },
+    "medium": {
+      "targets": 16349,
+      "delta": -0.004975250081006444,
+      "ci95": [
+        -0.017526509029509082,
+        0.007562115470564645
+      ],
+      "p_delta_lt_0": 0.7762,
+      "valid_resamples": 10000
+    },
+    "frequent": {
+      "targets": 240264,
+      "delta": 0.001455976960941163,
+      "ci95": [
+        -0.0009149851901693467,
+        0.003834233154190937
+      ],
+      "p_delta_lt_0": 0.1123,
+      "valid_resamples": 10000
+    },
+    "unseen": {
+      "targets": 0,
+      "delta": null,
+      "ci95": null,
+      "p_delta_lt_0": null,
+      "valid_resamples": 0
+    },
+    "total": {
+      "targets": 262144,
+      "delta": 0.0009083197145418609,
+      "ci95": [
+        -0.0015209994927130488,
+        0.003317622809860121
+      ],
+      "p_delta_lt_0": 0.2251,
+      "valid_resamples": 10000
+    }
+  },
+  "a": "analysis/vast_3090_3b/3090_eager_3b_wd005_1337/bucket_ce.json",
+  "b": "analysis/vast_3090_3b/3090_eager_3b_1337/bucket_ce.json"
+}
