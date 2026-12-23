@@ -90,8 +90,9 @@ def plot_fig1_p2() -> None:
     ax.set_title("(a) PLE Static/Context Ratio Trajectory (3B)")
     ax.set_xlabel("Training step")
     ax.set_ylabel("Median ratio (static / context RMS)")
+    ax.set_ylim(0.03, 0.205)
     ax.grid(alpha=0.25)
-    ax.legend(frameon=False, loc="upper left")
+    ax.legend(frameon=False, loc="center left", bbox_to_anchor=(0.01, 0.56))
 
     # (b) Final 3B ratio by layer (L0-L17)
     ax = axes[1]
@@ -217,7 +218,7 @@ def plot_fig2_curves() -> None:
     ax.set_xlabel("Training step")
     ax.set_ylabel("Δ Validation CE (nat; negative = lazy better)")
     ax.grid(alpha=0.25)
-    ax.legend(frameon=False, loc="lower left")
+    ax.legend(frameon=False, loc="upper right")
 
     out = FIG_DIR / "fig2_3b_training_curves.png"
     fig.savefig(out)
@@ -283,12 +284,11 @@ def plot_fig3_bootstrap() -> None:
         ax.set_title(f"{title}  [TOST ±0.005: {'PASS' if tost_ok else 'FAIL'}]")
         ax.set_xlabel("Δ Cross-Entropy (nat; negative = first arm better)")
         ax.grid(axis="x", alpha=0.25)
-        xmin, xmax = ax.get_xlim()
-        ax.set_xlim(min(xmin, -0.025), xmax + (xmax - xmin) * 0.48)
+        ax.set_xlim(-0.038, 0.065)
 
     fig.suptitle(
         "3B Paired Sequence-Level Bootstrap (95% CI, 10,000 resamples, seed 1337) — "
-        "* unadjusted 95% CI excludes 0; ** Holm-significant across 24 tests (p < 0.05)",
+        "grey band: ±0.005 practical margin; * unadjusted 95% CI excludes 0; ** Holm-significant across 24 tests (p < 0.05)",
         fontsize=10.5, y=1.01
     )
     plt.tight_layout()
