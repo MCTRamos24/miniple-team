@@ -2,7 +2,7 @@
 
 Status: all three training arms completed on 2026-12-09; off/eager/lazy, seed 1337, 599982080 tokens per arm,
 PLE coefficient 0.05. Original 3B schedule and all other optimizer settings
-retained. See PROPOSAL.md and *_planned.json for the preregistered comparison.
+retained. See PROPOSAL.md and *_planned.json for the comparison planned before training.
 
 CPU preflight: `modal run scripts/modal_600m.py --check-only`.
 Authorized submission: `modal run --detach scripts/modal_600m.py --budget-usd 11`.

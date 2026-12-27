@@ -1,8 +1,7 @@
 # Member 2 — Tasks: selective weight decay on the static PLE table
 
-Implementation specification for Claude Code. Repository `spindro/miniple-challenge`, tag `v1.1.0` = commit `9d61d15`.
-Version 1.1 — 24 November 2026. Text version of `docs/member2_spec.pdf`, plus the clarifications in section 10.
-**If this file and the PDF differ, this file wins.**
+Implementation specification. Repository `spindro/miniple-challenge`, tag `v1.1.0` = commit `9d61d15`.
+Version 1.1 — 24 November 2026, including the clarifications in section 10.
 
 ---
 

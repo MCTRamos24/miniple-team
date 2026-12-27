@@ -37,8 +37,8 @@ Checkpoints (`final_l3_mix.pt`, 1,407,273,927 bytes each) remain excluded from G
 
 ## Key findings and limitations
 
-1. **Monotonic dose-response against `off`:** At the full 3B budget, every tested PLE decay configuration increases validation CE slightly relative to the unchanged `off` control (`off < lazy 0.05 < lazy 0.10 < eager 0.05 < eager 0.10`), and the exact same monotonic ordering appears on the `frequent` bucket (which accounts for 91.7% of validation targets).
-2. **`lazy` protects rare rows better than `eager` even at stronger global shrinkage:** `lazy` (`λ = 0.10`) reaches a lower overall static/context ratio (`0.1236`) than `eager` (`λ = 0.05`, `0.1314`), yet achieves better validation CE (`3.009952` vs `3.011319`) while preserving a higher rare-token ratio (`0.1189` vs `0.1098`).
+1. **Observed ordering, not a dose-response:** At the full 3B budget every tested PLE decay configuration ends with a slightly higher validation CE than `off` (`off < lazy 0.05 < lazy 0.10 < eager 0.05 < eager 0.10`, +0.0009 to +0.0039 nats), and the same ordering appears on the `frequent` bucket (91.7% of validation targets). With one seed per arm, and in-training validation differences between two identical `off` runs of up to 0.0050 nats from update 2000 on (0.0067 over all 14 common updates; `analysis/modal_600m_wd005/off_replicate_noise.json`), this ordering is not evidence of a dose-response.
+2. **Rare-token ratio:** `lazy` (`λ = 0.10`) ends with a lower overall static/context ratio (`0.1236`) than `eager` (`λ = 0.05`, `0.1314`), a slightly lower validation CE (`3.009952` vs `3.011319`) and a higher rare-token ratio (`0.1189` vs `0.1098`). This is a single-seed observation, not a demonstrated protective effect of `lazy` (the matched `lazy − eager` total at `λ = 0.10` has Holm `p = 1.0`).
 3. **Zero-shot benchmarks are within statistical noise:** Every difference vs `off` falls inside 1–1.6 standard errors, consistent with the small 0.9–3.9 millinat CE differences.
 4. **Limitations:** Single training seed (`1337`) per arm; `off` baseline metrics come from the supplied assignment 3B run rather than a newly retrained Vast.ai control; zero-shot evaluation used Colab `sdpa` instead of `flash`. Total training wall time across the four new 3B runs was **42.48 GPU-hours** (`start` to `complete` events in `metrics.jsonl`).
 
@@ -48,14 +48,14 @@ Checkpoints (`final_l3_mix.pt`, 1,407,273,927 bytes each) remain excluded from G
 
 Paired sequence-level bootstraps (`10,000` resamples across 128 frozen validation sequences, seed `1337`; validation-set sampling uncertainty only, single training seed per arm) were computed via `scripts/compare_bucket_ce.py` and `scripts/uncertainty_3b.py` (`uncertainty_3b.json`, 24-test Holm family across 6 primary pairs × 4 buckets):
 
-| Comparison ($\Delta = 	ext{CE}_B - 	ext{CE}_A$) | Total $\Delta$ (nat) | 95% CI | 90% CI (TOST vs $\pm 0.005$) | TOST | `p_Holm` (total) | Notable bucket |
+| Comparison ($\Delta = \text{CE}_B - \text{CE}_A$) | Total $\Delta$ (nat; bucket CE, `off` scored on L4, offset −0.000153) | 95% CI | 90% CI (TOST vs $\pm 0.005$) | Equivalence (TOST) | `p_Holm` (total) | Notable bucket |
 |---|---:|---:|---:|:---:|---:|---|
-| `lazy (0.05) − off` | `+0.000897` | `[-0.001560, +0.003323]` | `[-0.001176, +0.002954]` | **PASS** | `1.0000` | All buckets cross 0 |
-| `lazy (0.10) − off` | `+0.001801` | `[-0.000845, +0.004343]` | `[-0.000430, +0.003945]` | **PASS** | `1.0000` | All buckets cross 0 |
-| `eager (0.05) − off` | `+0.003270` | `[+0.000910, +0.005551]` | `[+0.001293, +0.005223]` | FAIL | `0.1276` | `frequent` `+0.002558` (unadj. `p=0.034`, Holm `0.684`) |
-| `eager (0.10) − off` | `+0.004179` | `[+0.001658, +0.006677]` | `[+0.002084, +0.006283]` | FAIL | **`0.0288`** | `frequent` `+0.004014` (**Holm `0.0322`**) |
-| `lazy − eager` ($\lambda=0.05$) | `-0.002373` | `[-0.004607, -0.000125]` | `[-0.004214, -0.000500]` | **PASS** | `0.7596` | `frequent` `-0.002387` (unadj. `p=0.039`, Holm `0.733`) |
-| `lazy − eager` ($\lambda=0.10$) | `-0.002378` | `[-0.004886, +0.000146]` | `[-0.004506, -0.000273]` | **PASS** | `1.0000` | `frequent` `-0.002965` (unadj. `p=0.015`, Holm `0.319`) |
+| `lazy (0.05) − off` | `+0.000897` | `[-0.001560, +0.003323]` | `[-0.001176, +0.002954]` | **shown** | `1.0000` | All buckets cross 0 |
+| `lazy (0.10) − off` | `+0.001801` | `[-0.000845, +0.004343]` | `[-0.000430, +0.003945]` | **shown** | `1.0000` | All buckets cross 0 |
+| `eager (0.05) − off` | `+0.003270` | `[+0.000910, +0.005551]` | `[+0.001293, +0.005223]` | not shown | `0.1276` | `frequent` `+0.002558` (unadj. `p=0.034`, Holm `0.684`) |
+| `eager (0.10) − off` | `+0.004179` | `[+0.001658, +0.006677]` | `[+0.002084, +0.006283]` | not shown | **`0.0288`** | `frequent` `+0.004014` (**Holm `0.0322`**) |
+| `lazy − eager` ($\lambda=0.05$) | `-0.002373` | `[-0.004607, -0.000125]` | `[-0.004214, -0.000500]` | **shown** | `0.7596` | `frequent` `-0.002387` (unadj. `p=0.039`, Holm `0.733`) |
+| `lazy − eager` ($\lambda=0.10$) | `-0.002378` | `[-0.004886, +0.000146]` | `[-0.004506, -0.000273]` | **shown** | `1.0000` | `frequent` `-0.002965` (unadj. `p=0.015`, Holm `0.319`) |
 
-* **Takeaway:** At full 3B scale, both `lazy` configurations stay within the `±0.005` TOST margin relative to `off`, whereas both `eager` configurations fail TOST and `eager (λ = 0.10)` degrades total and frequent-token CE significantly even after 24-test Holm adjustment. Rare-token intervals ($n = 5,531$) remain ~`0.05` nat wide and inconclusive.
+* **Takeaway:** Both `lazy` configurations have 90% intervals inside the `±0.005` margin relative to `off` (equivalence shown). For both `eager` configurations equivalence is **not shown**: the upper 90% bound exceeds `0.005`, but the 95% intervals still include differences below `0.005`, so this is not evidence that `eager` is worse by more than the margin. `eager (λ = 0.10) − off` has Holm `p = 0.029` on total and `0.032` on frequent CE; these p-values cover validation-sequence sampling only, with one training seed per arm and an `off` control that is the supplied assignment run (different host, software and bucket-CE backend), so they do not establish a real degradation. Rare-token intervals ($n = 5,531$) remain ~`0.05` nat wide and inconclusive.
 * **Figures (`scripts/generate_plots_3b.py`):** `figures/fig1_3b_p2_mechanism.png`, `figures/fig2_3b_training_curves.png`, `figures/fig3_3b_bootstrap_deltas.png`, `figures/fig4_3b_zeroshot_benchmarks.png`.

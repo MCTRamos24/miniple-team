@@ -281,7 +281,7 @@ def plot_fig3_bootstrap() -> None:
         tost_ok = entry["total"]["inside_delta_min_90"]
         ax.set_yticks(y_pos)
         ax.set_yticklabels([lbl for _, lbl in buckets])
-        ax.set_title(f"{title}  [TOST ±0.005: {'PASS' if tost_ok else 'FAIL'}]")
+        ax.set_title(f"{title}  [equivalence at ±0.005: {'shown' if tost_ok else 'not shown'}]")
         ax.set_xlabel("Δ Cross-Entropy (nat; negative = first arm better)")
         ax.grid(axis="x", alpha=0.25)
         ax.set_xlim(-0.038, 0.065)
