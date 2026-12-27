@@ -97,7 +97,7 @@ at least 50 updates; they are not a clean equal-exposure or speed comparison.
 
 ## Verification and remaining work
 
-Starter, frozen references, JSON/JSONL parsing and **126 CPU tests passed after selecting the M3 implementation**.
+Starter, frozen references, JSON/JSONL parsing and **126 CPU tests passed after selecting the M3 implementation** (count at that commit; 137 on `main` after PR #15).
 The test command in this spaced checkout uses existing .venv dependencies with
 the system interpreter, avoiding fixture shebangs containing spaces:
 

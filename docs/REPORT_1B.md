@@ -13,7 +13,7 @@ At the 1B-token endpoint, off has the lowest validation CE in every independent
 evaluation (trainer diagnostic, GPU BF16, FP32 bucket CE); both decay arms are
 higher by 2-3 millinats. P2 confirms the mechanism (eager < lazy < off static/context
 ratio), but the stronger suppression does not translate into lower CE. Every total
-difference lies inside the pre-registered margin of 0.005 nats (90% paired-bootstrap
+difference lies inside the margin of 0.005 nats proposed before training (90% paired-bootstrap
 intervals), and it is no larger than the difference between two runs of the same
 off configuration (up to 0.005 nats; see "Run-to-run variation"). The supported
 claim is therefore a null result: at 1B tokens, selective PLE decay changes the
@@ -100,12 +100,12 @@ when there is no effect. The backend offset above most likely works against off,
 CPU re-score is not expected to remove it. It is not reported as an effect because of
 the multiplicity, the single seed and the run-to-run variation below.
 
-Equivalence (TOST at alpha = 0.05 against the pre-registered delta_min = 0.005, which
+Equivalence (TOST at alpha = 0.05 against delta_min = 0.005, proposed before training, which
 `templates/PROPOSAL.md` defines for decay vs off): the 90% intervals of the total are
 eager - off [+0.00032, +0.00436], lazy - off [-0.00032, +0.00362] and lazy - eager
 [-0.00264, +0.00131], all inside +-0.005 (`scripts/uncertainty_1b.py`,
 `analysis/modal_1b/uncertainty_1b.json`, which also re-checks that its draws reproduce
-the committed 95% intervals). Lazy vs eager was registered as an ablation without its
+the committed 95% intervals). Lazy vs eager was planned as an ablation without its
 own margin, so +-0.005 is used there only for reference.
 
 The bootstrap measures validation-sequence sampling uncertainty only; it does not

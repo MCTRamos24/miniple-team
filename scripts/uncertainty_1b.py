@@ -70,7 +70,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dir", type=Path, default=Path("analysis/modal_1b"))
     parser.add_argument("--off", type=Path, default=None, help="off bucket-CE report (default: <dir>/off_bucket_ce.json)")
-    parser.add_argument("--delta-min", type=float, default=0.005, help="registered minimum effect (PROPOSAL.md)")
+    parser.add_argument("--delta-min", type=float, default=0.005, help="minimum effect proposed before training (PROPOSAL.md)")
     parser.add_argument("--resamples", type=int, default=10000)
     parser.add_argument("--seed", type=int, default=1337)
     parser.add_argument("--out", type=Path, required=True)

@@ -36,7 +36,7 @@
     Frequency buckets are tertiles over the 32,699 tokens observed in the exact 2,999,910,400-token 3B corpus (`analysis/token_counts_3b.npy`; 69 unseen tokens; cutoffs 10,472 and 28,619; `analysis/p2_*_buckets.json`). Static growth increases monotonically with token frequency, confirming that any difference between `eager` and `lazy` will be concentrated in the lower tail of the `rare` bucket and the 69 unseen tokens.
     
     The static part therefore does **not** dominate, contrary to our original wording of H1. It grows far more than the contextual part, and most of all in the deepest layers.
-  - This growth admits two opposite readings, so we register a **two-sided** prediction:
+  - This growth admits two opposite readings, so we state a **two-sided** prediction:
     - **H1 (regularisation):** the undecayed table drifts without a counterweight. Decaying it with λ = 0.1, the same coefficient its contextual counterpart already receives, rebalances the two parts and **lowers** CE.
     - **H2 (useful capacity):** the growth is learned token-identity signal, which the model chose to amplify in deep layers. Decaying it removes useful information and **raises** CE.
   - Either outcome above the noise is informative. An effect within the noise is reported as inconclusive. **[TEAM DECISION: confirm this two-sided H1/H2 framing, or switch to the backup hypothesis.]**

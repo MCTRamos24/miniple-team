@@ -5,13 +5,14 @@
 > - The experiment actually run is a **bounded 1B-token comparison** (off / eager / lazy, one seed each), not the full-budget two-seed plan of `templates/PROPOSAL.md`. The differences are listed under "Deviations from the proposal".
 > - Code references are to `MCTRamos24/miniple-team` `main`. The treatment is `b907bf2`, Member 3's independent tests `5cdd454`, the bucket-CE evaluator `9d3732a` (PR #6), the 1B arms and their evaluation PRs #8–#13 (merge `66c866f`), and the 600M campaign `ae6025f`.
 > - Longer working notes for the 1B comparison are in `docs/REPORT_1B.md`.
+> - Full-budget 3B runs (added 22–23/12, `effad61`, PR #15 merge `1bb11e2`): all four decay arms end within +0.0009 to +0.0039 nats of the 3B baseline (`analysis/vast_3090_3b/summary.json`, `uncertainty_3b.json`). One seed per arm; the `off` control is the supplied assignment run, not a matched retrain.
 
 ## Question and claim
 
-- **Track A**, random initialisation. The assignment budget is 2,999,910,400 tokens. Our measured comparison stops at **999,915,520 tokens** (6,103 updates of the unchanged 3B schedule, before the LR cooldown), because the full budget did not fit the compute we had.
+- **Track A**, random initialisation. The assignment budget is 2,999,910,400 tokens. The main comparison below (off / eager / lazy, λ = 0.1) stops at **999,915,520 tokens** (6,103 updates of the unchanged 3B schedule, before the LR cooldown), because the full budget did not fit the compute we had at that time. Four full-budget 3B decay runs (lazy and eager, λ = 0.05 and 0.1) were added later on a rented RTX 3090; they are compared with the supplied 3B baseline as `off` and reported in `analysis/vast_3090_3b/README.md`.
 - **Question.** The baseline puts no weight decay on the static PLE table. Does decoupled decay on that table change next-token generalisation?
-- **Hypotheses (two-sided, registered in `templates/PROPOSAL.md`).** H1: decay lowers CE (regularisation). H2: decay raises CE (the table's growth is useful capacity). Treatment variants: eager (every row, every step) and lazy (only rows with a gradient).
-- **Strongest supported conclusion.** The decay works mechanically: the static/contextual norm ratio falls from 0.0614 (off) to 0.0542 (lazy) and 0.0485 (eager). It does **not** change validation CE detectably. Off scores 2–3 millinats lower than both decay arms, but every total difference lies inside the registered margin δ_min = 0.005 nats, and two runs of the identical off configuration differ by up to 0.005 nats. Neither H1 nor H2 is supported; under the registered rule the outcome is **inconclusive (null at the registered margin)**, for one seed at 1B tokens.
+- **Hypotheses (two-sided, stated before training in `templates/PROPOSAL.md`).** H1: decay lowers CE (regularisation). H2: decay raises CE (the table's growth is useful capacity). Treatment variants: eager (every row, every step) and lazy (only rows with a gradient).
+- **Strongest supported conclusion.** The decay works mechanically: the static/contextual norm ratio falls from 0.0614 (off) to 0.0542 (lazy) and 0.0485 (eager). It does **not** change validation CE detectably. Off scores 2–3 millinats lower than both decay arms, but every total difference lies inside the margin δ_min = 0.005 nats proposed before training, and two runs of the identical off configuration differ by up to 0.005 nats. Neither H1 nor H2 is supported; under the decision rule fixed before training the outcome is **inconclusive (null at the 0.005 margin)**, for one seed at 1B tokens.
 - **Target.** No run reaches the Track A target CE 3.0082439556717873 (best: off, 3.327935 at 1B tokens).
 
 ## Method
@@ -188,7 +189,7 @@ All checks ran on CPU (0 GPU-hours).
 |---|---|
 | `scripts/check_starter.py` | PASS |
 | `scripts/verify_artifacts.py --checkpoints none` | PASS |
-| CPU test suite | 136 passed (+28 subtests) with `pytest` on CPU, 10/12/2026 (132 at `ae6025f`, plus 4 for the uncertainty and replicate scripts). At the time of the 1B evaluation the suite had 124 tests: 82 by the implementer (also OK on PyTorch 2.8.0+cpu), 14 independent acceptance tests by Member 3 (`tests/test_m3_ple_acceptance.py`, run on 2.15.0+cpu), 6 for `SEED` and `--ple-token-counts`, 5 + 2 for the bucket-CE evaluator and its per-sequence output (`tests/test_bucket_ce.py`), 7 for the paired bootstrap (`tests/test_compare_bucket_ce.py`), 7 for the 1B Modal arm argv (`tests/test_modal_1b_args.py`), 1 for `--stop-after-steps` (`tests/test_ple_training.py`) |
+| CPU test suite | 137 passed (+28 subtests) with `pytest` on CPU at `1bb11e2` (PR #15 added one test for `uncertainty_3b.py`); 136 passed (+28 subtests) on 10/12/2026 (132 at `ae6025f`, plus 4 for the uncertainty and replicate scripts). At the time of the 1B evaluation the suite had 124 tests: 82 by the implementer (also OK on PyTorch 2.8.0+cpu), 14 independent acceptance tests by Member 3 (`tests/test_m3_ple_acceptance.py`, run on 2.15.0+cpu), 6 for `SEED` and `--ple-token-counts`, 5 + 2 for the bucket-CE evaluator and its per-sequence output (`tests/test_bucket_ce.py`), 7 for the paired bootstrap (`tests/test_compare_bucket_ce.py`), 7 for the 1B Modal arm argv (`tests/test_modal_1b_args.py`), 1 for `--stop-after-steps` (`tests/test_ple_training.py`) |
 | Bucket-CE evaluator (CPU, tiny model): bucket targets sum to the total; total equals `train.evaluate()` within 1e-6; per-bucket CE equals an independent full-logit computation; independent of batch size; a bad counts file is refused before the model runs. `frequency_buckets` refactor leaves the 102 earlier tests unchanged. Deliberate break (bucketing by the input token instead of the target) is caught by the per-bucket test | pass |
 | Optimizer groups unchanged; parameter count 146,496,016 | pass |
 | Eager touches only the PLE table; every other tensor is bit-identical to a step without the hook | pass |
@@ -228,7 +229,7 @@ Sources: `analysis/modal_1b/{off,eager,lazy}_1b_eval_loss_bf16.json`, `training_
 |---|---:|---:|---:|---:|---|
 | eager − off | +0.002621 | +0.002325 | [−0.000048, +0.004758] | [+0.000323, +0.004359] | yes |
 | lazy − off | +0.001838 | +0.001653 | [−0.000682, +0.003975] | [−0.000315, +0.003616] | yes |
-| lazy − eager | −0.000783 | −0.000671 | [−0.003034, +0.001702] | [−0.002635, +0.001309] | yes (reference only: no registered margin) |
+| lazy − eager | −0.000783 | −0.000671 | [−0.003034, +0.001702] | [−0.002635, +0.001309] | yes (reference only: no margin was proposed for this pair) |
 
 - **Per frequency bucket** (rare 5,531 / medium 16,349 / frequent 240,264 targets; no unseen targets): 11 of the 12 bucket and total 95% intervals include 0. The exception is eager − off on frequent targets, +0.0032 [+0.0007, +0.0057]: two-sided bootstrap p = 0.014, Holm-adjusted over the 12 intervals 0.17. Full table: `docs/REPORT_1B.md`.
 - **Backend caveat.** The off FP32 bucket report ran on CUDA (TF32 matmuls allowed), eager and lazy on CPU. BF16 − FP32 is +5.3e-5 for off and +3.5e-4 / +2.4e-4 for eager / lazy, so off's FP32 score is probably 2–3e-4 nats high relative to CPU; the FP32 decay − off differences are then slightly understated. The BF16 column shares one backend for all arms and shows the larger gaps. A CPU re-score of off is pending.
@@ -273,7 +274,7 @@ Off, eager and lazy for 3,662 updates (599,982,080 targets), λ halved, everythi
 - **The treatment does what it was designed to do.** Decay keeps the static table smaller relative to the contextual part, eager more than lazy. The eager/lazy gap is largest for rare tokens (0.0417 vs 0.0499), which lazy rarely decays because they rarely receive a gradient.
 - **That does not translate into lower CE at 1B tokens.** If anything off is slightly better (2–3 millinats), which points in the H2 direction (the table's growth is useful capacity). The evidence does not support that reading either: every total difference is inside ±0.005, and two identical off runs differ by as much. The one interval that excludes zero (frequent tokens, eager − off) does not survive a multiplicity correction.
 - **Why a null is plausible here.** At 1B tokens the static/contextual ratio is still small (0.06 for off, against 0.19 for the 3B baseline), so the table has not yet grown much for decay to correct. The later phases of the schedule (mixture change, cooldown) were not reached.
-- **What would change the conclusion.** A second seed per arm (σ_run), the full 3B schedule with cooldown, and a CPU re-score of off. The registered rule needs all of these before H1 or H2 can be supported.
+- **What would change the conclusion.** A second seed per arm (σ_run), the full 3B schedule with cooldown, and a CPU re-score of off. The decision rule fixed before training needs all of these before H1 or H2 can be supported.
 
 ## Cost and limitations
 
@@ -291,7 +292,7 @@ Off, eager and lazy for 3,662 updates (599,982,080 targets), λ halved, everythi
 - `analysis/modal_1b/`: per-arm training configs, result records, raw `metrics_{off,eager,lazy}_1b.jsonl`, GPU BF16 CE, FP32 bucket CE with per-sequence data, bootstraps, `uncertainty_1b.json`, P2 JSONs and `MECHANISM_CHECK.md`, zero-shot JSONs, figures, checkpoint hashes and download instructions (`README.md`).
 - `analysis/modal_600m_wd005/`: 600M campaign records, metrics and `off_replicate_noise.json`.
 - `analysis/modal_300m/`, `analysis/modal_eager_pilot_20261128.md`: pilots, including the interrupted run.
-- `runs.md`: experiment ledger, one row per attempt. `templates/PROPOSAL.md`: registered plan. `templates/result.json`: submission metadata. `docs/REPORT_1B.md`: detailed working report.
+- `runs.md`: experiment ledger, one row per attempt. `templates/PROPOSAL.md`: plan written before training. `templates/result.json`: submission metadata. `docs/REPORT_1B.md`: detailed working report.
 - Checkpoints: `miniple-data:/runs/compare_1b_{off_eca45289b2cf,eager_a0b90dc5830a,lazy_a0b90dc5830a}/latest.pt` on Modal, SHA256 in `analysis/modal_1b/training_summary.json`.
 - I. Loshchilov and F. Hutter, *Decoupled Weight Decay Regularization*, ICLR 2019, arXiv:1711.05101.
 - K. Jordan et al., *Muon: An optimizer for hidden layers in neural networks*, 2024 (blog post), as implemented in the starter's `muon.py`.
